@@ -142,6 +142,21 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 .pack-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .tag{font-size:12px;font-weight:600;border-radius:999px;padding:2px 8px;background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok)}
 .tag.lk{background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted)}
+/* pour picker */
+.amt{border-radius:8px;font-weight:600;padding:8px 10px}
+.sheet-bg{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45)}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;max-width:640px;margin:0 auto;background:var(--panel);border-top:6px solid var(--c);border-radius:16px 16px 0 0;
+padding:14px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;box-shadow:0 -8px 24px rgba(0,0,0,.3)}
+.sheet h2{margin:0;font-size:20px}
+.sheet .lbl{margin:14px 0 6px}
+.pk-sub{margin:2px 0 0}
+.jig{position:relative;width:220px;height:288px;margin:12px auto 0}
+.jig svg{position:absolute;inset:0;pointer-events:none;color:var(--ink)}
+.jb{position:absolute;left:0;width:220px;min-height:0;padding:0;border:0;border-radius:0;background:transparent;font-size:14px;font-weight:600}
+.jb:focus-visible{outline-offset:-4px}
+.jb.fill{background:color-mix(in srgb,var(--c) 30%,transparent)}
+.jb.on{background:color-mix(in srgb,var(--c) 55%,transparent)}
+.jig-cap{position:absolute;left:calc(100% + 6px);font-size:12px;color:var(--muted);white-space:nowrap;line-height:1.2}
 </style>
 </head>
 <body>
@@ -161,6 +176,15 @@ const AMTS=['0.25 oz','0.5 oz','0.75 oz','1 oz','1.25 oz','1.5 oz','1.75 oz','2 
 const METHODS=['Shaken','Stirred','Built','Blended'];
 const SERVES=['Up','Rocks','Neat','Blended','Hot'];
 const GARN=['Lime wheel','Lime wedge','Lemon wheel','Lemon wedge','Lemon twist','Orange slice','Orange peel','Orange slice & cherry','Orange peel & cherry','Lemon wheel & cherry','Cherry','Olive','Salt rim','Sugar rim','Pineapple & cherry','Mint sprig','Mint sprig & lime','Celery & lemon wedge','Coffee beans','None'];
+/* Garnish families. Same family = a fair substitute when the ticket doesn't call the garnish. Anything not listed is its own family. */
+const GFAM={'Lime wheel':'lime','Lime wedge':'lime','Lemon wheel':'lemon','Lemon wedge':'lemon','Lemon twist':'lemon',
+ 'Orange slice':'orange','Orange peel':'orange','Orange slice & cherry':'flag','Orange peel & cherry':'flag','Lemon wheel & cherry':'flag',
+ 'Mint sprig':'mint','Mint sprig & lime':'mint'};
+const gfam=g=>GFAM[g]||g;
+/* These change the taste, so they never pass as a free flourish. */
+const STRONG=['Olive','Salt rim','Sugar rim','Celery & lemon wedge'];
+/* Modifiers that take a garnish off the spec without calling a new one. */
+const NOMOD={'NO SALT':['Salt rim'],'NO SUGAR':['Sugar rim'],'NO RIM':['Salt rim','Sugar rim']};
 const BASE=['Vodka','Gin','Tequila','White rum','Dark rum','Bourbon','Rye','Triple sec','Dry vermouth','Sweet vermouth','Lime juice','Lemon juice','Simple syrup','Sugar cube','Angostura bitters','Grenadine','Club soda','Orange juice','Cranberry juice'];
 const CAT=[
  ['Spirits','#b05a24',['Vodka','Citrus vodka','Gin','Tequila','White rum','Aged rum','Dark rum','Bourbon','Rye','Irish whiskey']],
@@ -188,9 +212,9 @@ const FAM={
 const I=(name,amt,accept,x)=>Object.assign({name,amt,accept:accept||[]},x||{});
 const DEFAULTS=[
  /* pack 1 */
- {id:'margarita',pack:'p1',name:'Margarita',family:'Margarita',color:'#e7e2a3',glass:'Coupe, or rocks glass',method:'Shaken',serve:'Up',garnish:['Salt rim','Lime wheel'],
+ {id:'margarita',pack:'p1',name:'Margarita',family:'Margarita',color:'#e7e2a3',glass:'Coupe, or rocks glass',method:'Shaken',serve:'Up',garnish:['Salt rim','Lime wheel','Lime wedge'],
   ingredients:[I('Tequila','2 oz',['1.5 oz']),I('Triple sec','0.75 oz',['0.5 oz','1 oz']),I('Lime juice','0.5 oz',['0.75 oz','1 oz'])],
-  tickets:[{mods:['ROCKS','SALT'],serve:'Rocks',garnish:['Salt rim']},{mods:['UP','NO SALT'],serve:'Up',garnish:['Lime wheel']},{mods:['ROCKS'],serve:'Rocks'}],
+  tickets:[{mods:['ROCKS','SALT'],serve:'Rocks',garnish:['Salt rim']},{mods:['UP','NO SALT'],serve:'Up'},{mods:['ROCKS'],serve:'Rocks'}],
   iba:'IBA: 50 ml tequila, 20 ml triple sec, 15 ml fresh lime. Shake, strain into a chilled cocktail glass, optional salt on half the rim.',
   note:'US bars usually serve it on the rocks, and many pour more lime (¾ to 1 oz).'},
  {id:'old-fashioned',pack:'p1',name:'Old Fashioned',family:'Old Fashioned',color:'#b0602a',glass:'Rocks glass',method:'Built',serve:'Rocks',garnish:['Orange peel & cherry','Orange peel'],
@@ -355,7 +379,7 @@ S.drinks=S.drinks.map(d=>{const o=DEFAULTS.find(x=>x.id===d.id);return o&&!d.edi
 for(const o of DEFAULTS)if(!S.drinks.some(d=>d.id===o.id)&&!S.deleted.includes(o.id))S.drinks.push(clone(o));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 save();
-const P=id=>S.prog[id]||(S.prog[id]={box:1,seen:0,right:0,miss:{ingredients:0,method:0,serve:0,garnish:0}});
+const P=id=>S.prog[id]||(S.prog[id]={box:1,seen:0,right:0,miss:{ingredients:0,amounts:0,method:0,serve:0,garnish:0}});
 const unlocked=d=>!!S.packs[d.pack||'custom'];
 const live=()=>S.drinks.filter(d=>unlocked(d)&&d.ingredients.length);
 const solid=d=>(S.prog[d.id]||{}).box>=3;
@@ -425,7 +449,23 @@ function glassSVG(d,serve,garn,label){
 function expected(d,t){
   const ings=clone(d.ingredients);
   if(t.base&&ings[0])ings[0]={...ings[0],name:t.base,alts:[]};
-  return {ings,method:d.method,methodAlt:d.methodAlt||[],serve:t.serve||d.serve,garnish:t.garnish||d.garnish};
+  const call=!!(t.garnish&&t.garnish.length),avoid={};
+  for(const m of t.mods||[])for(const g of NOMOD[String(m).toUpperCase()]||[])avoid[g]=m;
+  let garnish=(call?t.garnish:d.garnish).filter(g=>!avoid[g]);if(!garnish.length)garnish=['None'];
+  return {ings,method:d.method,methodAlt:d.methodAlt||[],serve:t.serve||d.serve,garnish,call,avoid};
+}
+/* Garnish tiers. 1: the ticket calls it, exact match only. 2: spec has one, same family passes with a note.
+   3: spec allows none, any garnish that doesn't change the taste passes. */
+function gradeGarn(e,g){
+  g=g||'None';const canon=e.garnish[0];
+  if(e.avoid&&e.avoid[g])return {ok:false,note:`The ticket says ${e.avoid[g]}.`};
+  if(e.call)return e.garnish.includes(g)?{ok:true}:{ok:false,note:`The ticket calls for ${e.garnish.join(' or ')}.`};
+  if(g===canon)return {ok:true};
+  if(g==='None')return e.garnish.includes('None')?{ok:true,note:`${canon} is the classic. No garnish is fine too.`}:{ok:false};
+  const same=e.garnish.find(x=>gfam(x)===gfam(g));
+  if(same)return {ok:true,note:`${same!==g?same:canon} is the classic. ${g} works too.`};
+  if(e.garnish.includes('None')&&!STRONG.includes(g))return {ok:true,note:'No garnish needed. Yours works as a flourish.'};
+  return {ok:false};
 }
 function grade(e,b){
   const used=new Set(),ings=[];
@@ -438,7 +478,8 @@ function grade(e,b){
     ings.push({x,y,st:okA.includes(y.amt)?'ok':'amt',want:alt?alt.amts[0]:x.amt});
   }
   const extras=b.ings.filter((y,j)=>!used.has(j));
-  const r={ings,extras,method:b.method===e.method||e.methodAlt.includes(b.method),serve:b.serve===e.serve,garnish:e.garnish.includes(b.garnish)};
+  const r={ings,extras,method:b.method===e.method||e.methodAlt.includes(b.method),serve:b.serve===e.serve};
+  const gg=gradeGarn(e,b.garnish);r.garnish=gg.ok;r.garnNote=gg.note||'';
   r.ingOk=ings.every(i=>i.st==='ok')&&!extras.length;
   r.ok=r.ingOk&&r.method&&r.serve&&r.garnish;
   return r;
@@ -454,8 +495,8 @@ function compare(e,b,res){
   for(const x of res.extras)R.push([x.name,fmt(x.amt),'Not in this drink',0]);
   R.push(['Method',esc(b.method||'None'),esc(e.method)+(e.methodAlt.length?`<span class="also">${esc(e.methodAlt.join(', '))} also OK</span>`:''),res.method]);
   R.push(['Serve',esc(b.serve||'None'),esc(e.serve),res.serve]);
-  R.push(['Garnish',esc(b.garnish||'None'),esc(e.garnish.join(' or ')),res.garnish]);
-  return {n:R.filter(r=>r[3]).length,total:R.length,html:`<table class="cmp"><thead><tr><th></th><th>Yours</th><th>Spec</th></tr></thead><tbody>${R.map(([k,y,s,ok])=>`<tr class="${ok?'r-ok':'r-bad'}"><th scope="row">${esc(k)}</th><td>${y}</td><td>${s}<span class="mk">${ok?'✓':'✗'}</span></td></tr>`).join('')}</tbody></table>`};
+  R.push(['Garnish',esc(b.garnish||'None'),esc(e.garnish.join(' or ')),res.garnish,res.garnNote]);
+  return {n:R.filter(r=>r[3]).length,total:R.length,html:`<table class="cmp"><thead><tr><th></th><th>Yours</th><th>Spec</th></tr></thead><tbody>${R.map(([k,y,s,ok,note])=>`<tr class="${ok?'r-ok':'r-bad'}"><th scope="row">${esc(k)}</th><td>${y}</td><td>${s}<span class="mk">${ok?'✓':'✗'}</span>${note?`<span class="also">${esc(note)}</span>`:''}</td></tr>`).join('')}</tbody></table>`};
 }
 /* sequencing coach: one common logic, not scored */
 const RANK=e=>e.serve==='Blended'?0:e.serve==='Hot'?5:(e.method==='Stirred'&&e.serve!=='Up')?1:e.method==='Built'?2:(e.method==='Shaken'&&e.serve!=='Up')?3:4;
@@ -464,7 +505,7 @@ const FIRST={0:'Get the blender running first. It works while you build the rest
 
 /* ---------- drill ---------- */
 const SERVERS=['Dana','Marco','Priya','Jess','Theo','Ana','Luis','Kim'];
-let cur=null,lastIds=[],bannerOff=false,timerH=null;
+let cur=null,lastIds=[],bannerOff=false,timerH=null,pick=null;
 function pickDrinks(n){
   const pool=live();if(!pool.length)return [];
   const out=[];
@@ -523,12 +564,13 @@ function drill(){
     const it=cur.items[cur.order[cur.pos]],b=it.b,inB=new Set(b.ings.map(i=>i.name)),multi=cur.items.length>1,last=cur.pos===cur.order.length-1;
     if(multi)h+=`<p class="step">Drink ${cur.pos+1} of ${cur.items.length}: ${esc(it.d.name)}</p>`;
     h+=`<div class="blk"><div class="lbl"><span>Ingredients</span><span class="muted">${b.ings.length} in tin</span></div>`+
-      (b.ings.length?b.ings.map((i,k)=>`<div class="row" style="--c:${catOf(i.name)[1]}"><span>${esc(i.name)}</span><select data-amt="${k}" aria-label="Amount of ${esc(i.name)}"><option value="">Amount</option>${AMTS.map(a=>`<option value="${a}"${a===i.amt?' selected':''}>${fmt(a)}</option>`).join('')}</select><button class="x" data-act="rm" data-val="${k}" aria-label="Remove ${esc(i.name)}">×</button></div>`).join(''):'<div class="empty">Tap bottles from the rail below.</div>')+
+      (b.ings.length?b.ings.map((i,k)=>`<div class="row" style="--c:${catOf(i.name)[1]}"><span>${esc(i.name)}</span><button class="amt" data-act="amt" data-val="${k}" aria-label="${esc(i.name)}, ${fmt(i.amt)}. Change amount">${fmt(i.amt)}</button><button class="x" data-act="rm" data-val="${k}" aria-label="Remove ${esc(i.name)}">×</button></div>`).join(''):'<div class="empty">Tap bottles from the rail below.</div>')+
       `</div><div class="blk"><div class="lbl">The rail</div>${rail(inB)}</div>`+
       `<div class="blk sec" style="--c:${SECC.method}"><div class="lbl"><span>Method</span></div><div class="chips">${seg('method',METHODS,b.method,SECC.method)}</div></div>`+
       `<div class="blk sec" style="--c:${SECC.serve}"><div class="lbl"><span>Serve</span></div><div class="chips">${seg('serve',SERVES,b.serve,SECC.serve)}</div></div>`+
       `<div class="blk sec" style="--c:${SECC.garnish}"><div class="lbl"><span>Garnish</span></div><div class="chips">${seg('garnish',garnNames(),b.garnish,SECC.garnish)}</div></div>`+
       `<div class="nav2">${cur.pos>0?`<button class="btn go" style="background:transparent;color:var(--ink);border-color:var(--line)" data-act="prev">Back</button>`:''}${last?`<button class="btn go" data-act="ring">Ring it in</button>`:`<button class="btn go" data-act="nextitem">Next drink</button>`}</div>`;
+    h+=picker();
   }else h+=results();
   el.innerHTML=h;cur.fresh=false;tally();tick();
 }
@@ -556,6 +598,47 @@ const seg=(act,opts,val,c)=>opts.map(o=>`<button class="chip${c?' cc':''}${o===v
 function poolNames(){const s=new Set(BASE);for(const d of live())for(const i of d.ingredients){s.add(i.name);for(const a of i.alts||[])s.add(a.name)}
   return [...s].sort((a,b)=>{const x=ORDER_ALL.indexOf(a),y=ORDER_ALL.indexOf(b);return (x<0?999:x)-(y<0?999:y)})}
 function garnNames(){const s=[...GARN];for(const d of S.drinks){for(const g of d.garnish)if(!s.includes(g))s.push(g);for(const t of d.tickets||[])for(const g of t.garnish||[])if(!s.includes(g))s.push(g)}return s}
+/* pour picker: a bottle only goes in the tin with an amount */
+const JIG=[['2 oz',0,56,0],['1.5 oz',56,112,0],['0.25 oz',112,156,1],['0.5 oz',156,200,1],['0.75 oz',200,244,1],['1 oz',244,288,1]];
+const MORE_OZ=['1.25 oz','1.75 oz','2.5 oz','3 oz','4 oz'];
+const OZ=[...JIG.map(j=>j[0]),...MORE_OZ];
+function pours(n){
+  const l=n.toLowerCase(),c=catOf(n)[0],known=CAT.some(x=>x[2].includes(n));let s;
+  if(/bitters|worcestershire|hot sauce|tabasco/.test(l))s=['1 dash','2 dash','3 dash'];
+  else if(l==='sugar cube')s=['1 cube'];
+  else if(l==='sugar')s=['1 tsp','2 tsp'];
+  else if(/mint/.test(l))s=['6 leaves','8 leaves'];
+  else if(/salt|pepper/.test(l))s=['pinch'];
+  else if(!known)s=[...AMTS];
+  else if(c==='Liqueurs, vermouth & wine')s=[...OZ,'splash','float','top'];
+  else if(c==='Mixers & more')s=[...OZ,'splash','top',...(/cream/.test(l)?['float']:[])];
+  else s=[...OZ];
+  /* every amount a saved drink uses for this bottle stays pickable */
+  for(const d of S.drinks)for(const i of d.ingredients){if(i.name===n)s.push(i.amt,...(i.accept||[]));for(const a of i.alts||[])if(a.name===n)s.push(...a.amts)}
+  return AMTS.filter(a=>s.includes(a));
+}
+/* a double jigger: 2 oz cup on top, 1 oz cup below, joined at the waist. Marks grow away from the waist. */
+const jx=y=>y<=112?75*y/112:75-50*(y-112)/176;
+function jigger(n,val){
+  const ps=pours(n);if(!JIG.some(j=>ps.includes(j[0])))return '';
+  const sel=JIG.find(j=>j[0]===val);
+  const bands=JIG.map(([a,y0,y1,cup])=>{
+    const l0=jx(y0),l1=jx(y1),h=y1-y0,fill=sel&&sel[3]===cup&&(cup?y0<=sel[1]:y0>=sel[1]);
+    return `<button class="jb${a===val?' on':fill?' fill':''}" style="top:${y0}px;height:${h}px;clip-path:polygon(${l0}px 0,${220-l0}px 0,${220-l1}px ${h}px,${l1}px ${h}px)" data-act="pour" data-val="${a}">${fmt(a)}</button>`}).join('');
+  const marks=[56,156,200,244].map(y=>`<line x1="${jx(y)}" y1="${y}" x2="${220-jx(y)}" y2="${y}"/>`).join('');
+  return `<div class="jig">${bands}<svg viewBox="0 0 220 288" aria-hidden="true"><path d="M1 1H219L145 112L195 287H25L75 112Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><g stroke="currentColor" stroke-width="1.5" opacity=".55">${marks}</g></svg><span class="jig-cap" style="top:20px" aria-hidden="true">2 oz cup</span><span class="jig-cap" style="top:190px" aria-hidden="true">1 oz cup</span></div>`;
+}
+function picker(){
+  if(!pick)return '';
+  const n=pick.name,it=curItem(),val=pick.k>=0?it.b.ings[pick.k].amt:'',ps=pours(n),c=catOf(n)[1];
+  const jig=jigger(n,val),more=ps.filter(a=>MORE_OZ.includes(a)),other=ps.filter(a=>!OZ.includes(a));
+  const chips=as=>`<div class="chips">${as.map(a=>`<button class="chip cc${a===val?' on':''}" style="--c:${c}" data-act="pour" data-val="${a}">${fmt(a)}</button>`).join('')}</div>`;
+  return `<div class="sheet-bg" data-act="pcancel"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pk-h" style="--c:${c}">`+
+    `<h2 id="pk-h" tabindex="-1">${esc(n)}</h2><p class="muted pk-sub">${jig?'Tap the mark you\'d pour to.':'How much?'}</p>${jig}`+
+    (more.length?(jig?'<div class="lbl">More oz</div>':'')+chips(more):'')+
+    (other.length?(jig||more.length?'<div class="lbl">Other pours</div>':'')+chips(other):'')+
+    `<button class="btn go" style="background:transparent;color:var(--ink);border-color:var(--line)" data-act="pcancel">Cancel</button></div>`;
+}
 function rail(inB){
   const groups=CAT.map(c=>[c,[]]);
   for(const n of poolNames())groups.find(g=>g[0]===catOf(n))[1].push(n);
@@ -566,7 +649,10 @@ function ring(){
   cur.elapsed=(Date.now()-cur.start)/1000;
   for(const it of cur.items){const e=expected(it.d,it.t),r=grade(e,it.b),p=P(it.d.id);it.res=r;
     p.seen++;if(r.ok){p.right++;p.box=Math.min(5,p.box+1)}else{p.box=1;
-      if(!r.ingOk)p.miss.ingredients++;if(!r.method)p.miss.method++;if(!r.serve)p.miss.serve++;if(!r.garnish)p.miss.garnish++;}}
+      /* ingredients = wrong, missing or extra bottle. amounts = right bottle, wrong amount. Older saves get amounts on their first miss. */
+      const m=p.miss||(p.miss={}),bump=k=>m[k]=(m[k]||0)+1;
+      if(r.ings.some(i=>i.st==='missing')||r.extras.length)bump('ingredients');if(r.ings.some(i=>i.st==='amt'))bump('amounts');
+      if(!r.method)bump('method');if(!r.serve)bump('serve');if(!r.garnish)bump('garnish');}}
   cur.stage='done';save();drill();window.scrollTo({top:0});
 }
 
@@ -650,14 +736,18 @@ addEventListener('hashchange',route);
 const curItem=()=>cur.items[cur.order[cur.pos]];
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.val;
-  if(a==='add'){const it=curItem();if(!it.b.ings.some(i=>i.name===v))it.b.ings.push({name:v,amt:''});drill()}
+  if(a==='add'||a==='amt'){const ings=curItem().b.ings,k=a==='amt'?+v:ings.findIndex(i=>i.name===v);pick={name:a==='amt'?ings[k].name:v,k};drill();
+    const h=document.getElementById('pk-h');if(h&&h.focus)h.focus()}
+  else if(a==='pour'){if(!pick)return;const ings=curItem().b.ings,k=pick.k;if(k>=0)ings[k].amt=v;else ings.push({name:pick.name,amt:v});
+    const at=k>=0?k:ings.length-1;pick=null;drill();const f=document.querySelector(`[data-act="amt"][data-val="${at}"]`);if(f&&f.focus)f.focus()}
+  else if(a==='pcancel'){pick=null;drill()}
   else if(a==='rm'){curItem().b.ings.splice(+v,1);drill()}
   else if(a==='method'||a==='serve'||a==='garnish'){const bb=curItem().b;bb[a]=bb[a]===v?null:v;drill()}
   else if(a==='ord'){const i=+v,k=cur.order.indexOf(i);if(k>=0)cur.order.splice(k,1);else cur.order.push(i);drill()}
   else if(a==='ordclear'){cur.order=[];drill()}
   else if(a==='begin'){cur.stage='build';cur.pos=0;drill();window.scrollTo({top:0})}
-  else if(a==='nextitem'){cur.pos++;drill();window.scrollTo({top:0})}
-  else if(a==='prev'){cur.pos--;drill();window.scrollTo({top:0})}
+  else if(a==='nextitem'){pick=null;cur.pos++;drill();window.scrollTo({top:0})}
+  else if(a==='prev'){pick=null;cur.pos--;drill();window.scrollTo({top:0})}
   else if(a==='ring')ring();
   else if(a==='next'){cur=null;drill();window.scrollTo({top:0})}
   else if(a==='lvl'){S.level=+v;save();cur=null;drill()}
@@ -691,7 +781,7 @@ document.addEventListener('click',ev=>{
   else if(a==='reset'){if(delArm==='reset'){S={drinks:clone(DEFAULTS),prog:{},deleted:[],packs:{p1:true,custom:true},level:1,pace:'Standard'};cur=null;delArm=null;save()}else delArm='reset';edit()}
   tally();
 });
-document.addEventListener('change',ev=>{const s=ev.target.closest('[data-amt]');if(s&&cur&&cur.stage==='build'){curItem().b.ings[+s.dataset.amt].amt=s.value}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&pick){pick=null;drill()}});
 document.addEventListener('input',ev=>{if(ev.target.id==='q'){q=ev.target.value;document.getElementById('dres').innerHTML=dictResults(q.toLowerCase())}});
 timerH=setInterval(tick,250);
 route();

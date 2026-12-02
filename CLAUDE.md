@@ -14,6 +14,8 @@ The learner is the product owner. Her feedback has already shaped the app, and i
 - **Color matters.** Bottle types and the Method / Serve / Garnish sections each have their own color. All-same buttons confused her.
 - **Unlock packs of ~5 as she improves**, but she can lock and unlock anything herself.
 - **Levels:** 1 = one drink. 2 = multi-drink tickets, she picks the order. 3 = same with a timer (testing recall speed).
+- **Pour in one motion.** Adding a bottle and then setting its amount separately meant she forgot the amount, and blank amounts reset progress on drinks she knew. Tapping a bottle opens the pour picker (double jigger + other pours). The bottle only goes in the tin with an amount.
+- **A house-choice garnish isn't an error.** She put a lime wedge on a Margarita and got marked wrong. Garnish now grades in three tiers (see Grading rules). A fair substitute passes with a note naming the classic.
 
 When in doubt, build the smallest version and let her react. Her reaction is the spec.
 
@@ -28,7 +30,9 @@ When in doubt, build the smallest version and let her react. Her reaction is the
 
 - `DEFAULTS`: the 24 drinks. Each has `id, pack, name, family, color, glass, method, methodAlt?, serve, garnish[] (first = canonical), ingredients[], tickets[], iba, note`.
 - Ingredient: `{name, amt, accept[], alts?[{name, amts[]}], optional?}`. Amounts are tokens from `AMTS` (`'1.5 oz'`, `'2 dash'`, `'top'`, `'float'`…). `fmt()` renders them (`1½ oz`).
-- Ticket: `{mods[], serve?, garnish?[], base?}`. `serve`/`garnish` override the drink defaults; `base` swaps the first ingredient (e.g. `VODKA` on a Martini).
+- Ticket: `{mods[], serve?, garnish?[], base?}`. `serve`/`garnish` override the drink defaults; `base` swaps the first ingredient (e.g. `VODKA` on a Martini). A `garnish` override means the ticket *calls* the garnish (strict grading). `NO SALT` / `NO SUGAR` / `NO RIM` mods (`NOMOD`) remove a garnish from the spec without calling one, so those tickets have no `garnish` override.
+- `prog[id].miss`: `{ingredients, amounts, method, serve, garnish}`. `ingredients` = wrong, missing, or extra bottle. `amounts` = right bottle, wrong amount. Saves from before the pour picker lack `amounts` (added on first miss), and their old `ingredients` counts include amount misses.
+- Pour picker: `pours(name)` picks the pours that fit a bottle (bitters get dashes, spirits get oz, soda gets top/splash, unknown bottles get everything), plus every amount any saved drink uses for that bottle, so a spec amount is always pickable.
 - `PACKS` p1–p5 + `custom`. `S.packs[id] = true` means unlocked.
 - Progress per drink: Leitner box 1–5. Right → box+1, wrong → box 1. "Solid" = box ≥ 3. Next pack is suggested at 80% solid.
 - `CAT` = ingredient categories + colors. `GL` = glass SVG shapes. `glassSVG()` draws the glass from `glass` text keywords, `color`, serve, garnish.
@@ -36,6 +40,12 @@ When in doubt, build the smallest version and let her react. Her reaction is the
 ### Grading rules
 
 - Each ingredient, method, serve, and garnish is graded separately. Optional ingredients are never penalized. Alts (Rye for Bourbon, syrup for a sugar cube) count as correct. `accept[]` covers common real-world variations.
+- **Garnish has three tiers** (`gradeGarn()`):
+  1. **The ticket calls the garnish** (`TWIST`, `OLIVE`, `SALT`, `SUGAR RIM`; the ticket has a `garnish` override): exact match only.
+  2. **The spec has a garnish and the ticket doesn't mention it:** a garnish from the same family as one on the spec passes, green with a note ("Lime wheel is the classic. Lime wedge works too."). A different family is wrong.
+  3. **The spec's list includes `None`** (Daiquiri, Irish Coffee): no garnish passes, and so does any garnish that doesn't change the taste, as a flourish. `STRONG` garnishes (Olive, Salt rim, Sugar rim, Celery & lemon wedge) never pass as a flourish.
+  - `NO SALT` means no salt rim, not no garnish. Lime on a NO SALT Margarita passes; salt fails with "The ticket says NO SALT."
+  - Families (`GFAM`): lime (wheel, wedge); lemon (wheel, wedge, twist); orange (slice, peel); flag (orange slice & cherry, orange peel & cherry, lemon wheel & cherry); mint (sprig, sprig & lime). Everything else is its own family, including Salt rim and Sugar rim, which are not interchangeable. A plain fruit is a different family from its flag (orange slice fails on a Whiskey Sour).
 - **Order of operations (levels 2–3) is coached, not scored.** Working bartenders disagree, and the right order depends on the bar's ice. The coach uses one common logic: blended first, stirred-on-ice, built, shaken-on-ice, served-up, hot last.
 
 ## Content rules
@@ -65,13 +75,17 @@ When in doubt, build the smallest version and let her react. Her reaction is the
 
 ## Testing
 
-There's no test suite yet. What's been working:
+Run `node tests/run.js` (no dependencies). It pulls the app `<script>` out of `index.html`, runs it against a stub `document`/`localStorage`, and checks:
 
-- `node --check` on the extracted `<script>` for syntax.
-- A Node harness that stubs `document`/`localStorage`, evals the script, and checks: migration from old saved data, every default drink and ticket grades as perfect when built from its own spec, every amount is in `AMTS`, every garnish is in `GARN`, the rail has every ingredient when all packs are unlocked, and a level 2 round runs end to end.
-- Playwright + Chrome screenshots at 390×844 in light and dark: drill, order stage, results, Packs, Dictionary.
+- Data: every amount is in `AMTS`, every garnish is in `GARN`, every default drink and ticket grades perfect (no garnish note) when built from its own spec, the rail has every ingredient and alt when all packs are unlocked, and the pour picker offers every spec, accepted, and alt amount for each bottle.
+- Pour picker: a bottle can't enter the tin without an amount, cancel adds nothing, tapping a tin row changes the amount, no duplicate bottles.
+- Garnish tiers: wedge on a plain Margarita passes with a note, olive on a Margarita fails, salt on NO SALT fails, olive on a TWIST Martini fails, plus flourish and family cases.
+- Migration from old saved data, and amount misses tracked apart from bottle misses.
+- A level 2 round built from spec runs end to end, clicked through the real handlers.
 
-Worth formalizing into `tests/` early. The "every drink grades perfect against itself" check catches most data mistakes.
+The harness hooks in by replacing the script's final `route();\n}`. If you change how the script ends, update `tests/run.js`.
+
+For visuals: screenshots at 390×844 in light and dark (drill, picker, order stage, results, Packs, Dictionary).
 
 ## Working with me
 
