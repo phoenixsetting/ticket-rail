@@ -154,6 +154,10 @@ padding:14px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overf
 .jig svg{position:absolute;inset:0;pointer-events:none;color:var(--ink)}
 .jb{position:absolute;left:0;width:220px;min-height:0;padding:0;border:0;border-radius:0;background:transparent;font-size:14px;font-weight:600}
 .jb:focus-visible{outline-offset:-4px}
+/* update banner */
+.upd{position:fixed;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:15;max-width:608px;margin:0 auto;display:block;
+background:var(--cu);color:var(--cu-ink);border-color:var(--cu);border-radius:12px;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.upd[hidden]{display:none}
 .jb.fill{background:color-mix(in srgb,var(--c) 30%,transparent)}
 .jb.on{background:color-mix(in srgb,var(--c) 55%,transparent)}
 .jig-cap{position:absolute;left:calc(100% + 6px);font-size:12px;color:var(--muted);white-space:nowrap;line-height:1.2}
@@ -169,6 +173,7 @@ padding:14px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overf
   <section id="v-dictionary" hidden></section>
   <section id="v-edit" hidden></section>
 </main>
+<button class="upd" id="upd" hidden>New version ready. Tap to update.</button>
 <script>
 {
 const KEY='ticketrail.v1';
@@ -789,7 +794,20 @@ route();
 </script>
 <script>
 // Offline support. Ask the browser to keep saved progress from being cleared.
-if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+// Updates: a new service worker installs and waits. She taps the banner, it takes over, the page reloads once.
+// localStorage is never touched, so progress carries over.
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+  const sw=navigator.serviceWorker,upd=document.getElementById('upd');let waiting=null,updating=false;
+  const offer=w=>{if(!w||!sw.controller)return;waiting=w;upd.hidden=false};
+  upd.addEventListener('click',()=>{if(!waiting)return;updating=true;upd.textContent='Updating...';waiting.postMessage('skipWaiting')});
+  sw.addEventListener('controllerchange',()=>{if(updating){updating=false;location.reload()}});
+  addEventListener('load',()=>sw.register('sw.js').then(reg=>{
+    offer(reg.waiting);
+    reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed')offer(w)})});
+    // A home-screen app can sit suspended for days. Check for a new version whenever she comes back to it.
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})});
+  }).catch(()=>{}));
+}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 </script>
 </body>

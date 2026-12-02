@@ -1,8 +1,10 @@
 // Ticket Rail service worker. Keeps the app working offline.
 // Page: network first, so updates show up; cached copy when offline.
-// Fonts and icons: cache first.
-// Bump VERSION to clear old caches after changing this file's asset list.
-const VERSION = 'v1';
+// Fonts, icons, manifest: cache first.
+// Bump VERSION on every deploy. A changed sw.js is how the installed app learns there is an update:
+// the new worker installs, waits, and the page shows "New version ready. Tap to update."
+// Old caches are deleted when the new worker activates. Saved progress (localStorage) is never touched.
+const VERSION = '2026-12-02.1';
 const CACHE = 'ticketrail-' + VERSION;
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=IBM+Plex+Mono:wght@500;600&display=swap';
 const ASSETS = ['./', './index.html', './manifest.webmanifest',
@@ -11,7 +13,8 @@ const ASSETS = ['./', './index.html', './manifest.webmanifest',
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    await c.addAll(ASSETS);
+    // no-cache: fill the new cache from the server, not the browser's HTTP cache.
+    await c.addAll(ASSETS.map(u => new Request(u, { cache: 'no-cache' })));
     // Fonts: cache the stylesheet and every font file it points to. Offline still works without them.
     try {
       const res = await fetch(FONT_CSS);
@@ -22,13 +25,19 @@ self.addEventListener('install', e => {
         await Promise.all(urls.map(u => fetch(u).then(r => r.ok && c.put(u, r)).catch(() => {})));
       }
     } catch (err) {}
-    self.skipWaiting();
+    // No skipWaiting here. On first install there is no old worker, so this one activates right away.
+    // On an update it waits until she taps the banner.
   })());
+});
+
+// The page sends this when she taps "New version ready. Tap to update."
+self.addEventListener('message', e => {
+  if (e.data === 'skipWaiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith('ticketrail-') && k !== CACHE) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -41,7 +50,8 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       const c = await caches.open(CACHE);
       try {
-        const res = await fetch(req);
+        // no-cache: always check with the server. GitHub Pages lets browsers reuse a page for 10 minutes otherwise.
+        const res = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });
         if (res.ok) c.put('./index.html', res.clone());
         return res;
       } catch (err) {

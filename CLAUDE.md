@@ -64,6 +64,7 @@ When in doubt, build the smallest version and let her react. Her reaction is the
 
 - **Host on GitHub Pages.** Do **not** suggest or use Vercel, ever (conflict with my employer). Netlify-style alternatives only if Pages truly can't do something.
 - No secrets, no keys, no backend, so a public repo is fine.
+- **Bump the service worker version on every deploy.** `VERSION` in `sw.js` (e.g. `'2026-12-02.1'`). A changed `sw.js` is how her installed home-screen app learns there's an update: the new worker installs and waits, she sees "New version ready. Tap to update.", and tapping it activates the new worker and reloads once. Old caches are deleted on activate. `index.html` is network-first (with `cache: 'no-cache'`, since Pages lets browsers reuse files for 10 minutes), so the page itself is fresh whenever she has signal. Icons, manifest, and fonts are cache-first. Updates never touch `localStorage`.
 - **Moving her progress:** localStorage doesn't carry across domains. Before switching her over, she taps **Copy backup** on the old page (Packs tab) and **Restore from box** on the new one. That moves drinks, packs, and progress.
 
 ## Next up (in order)
