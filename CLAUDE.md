@@ -22,9 +22,10 @@ When in doubt, build the smallest version and let her react. Her reaction is the
 ## Architecture
 
 - **One file: `index.html`.** HTML + CSS + vanilla JS, no framework, no build step, no dependencies. Google Fonts (Archivo, IBM Plex Mono) are the only external load. Keep it this way unless there's a real reason not to.
-- **State lives in `localStorage`** under key `ticketrail.v1`: `{drinks, prog, packs, deleted, level, pace}`. There is no backend. Backup/restore is a JSON copy-paste in the Packs tab (includes progress).
+- **State lives in `localStorage`** under key `ticketrail.v1`: `{drinks, prog, packs, deleted, level, pace}`. There is no backend. Backup/restore is a JSON copy-paste in the Packs tab (includes progress, history, review log and flags).
+- **History lives under its own key**, `ticketrail.v1.log`: `{history, reviews}`. In memory they're `S.history` and `S.reviews`, but `save()` strips them from the main key. If the phone runs out of room, only the log write fails: `saveLog()` drops the oldest quarter of history (flagged tickets last), then of reviews, and retries. Drinks and progress always save. A missing or bad log key means empty history.
 - **Migration on load:** default drinks (matched by `id`) are replaced with the current `DEFAULTS` unless the user edited them (`edited: true`). Missing defaults are added unless in `deleted`. User-made drinks are kept with `pack: 'custom'`. **Any change to the data shape must keep this migration working**, because her real progress is in there.
-- Views are routed on `location.hash`: `#drill`, `#dictionary`, `#edit` (labeled "Packs").
+- Views are routed on `location.hash`: `#drill`, `#dictionary`, `#edit` (labeled "Packs"), `#history`, and `#history/<id>` for one ticket.
 
 ### Key data
 
@@ -35,6 +36,10 @@ When in doubt, build the smallest version and let her react. Her reaction is the
 - Pour picker: `pours(name)` picks the pours that fit a bottle (bitters get dashes, spirits get oz, soda gets top/splash, unknown bottles get everything), plus every amount any saved drink uses for that bottle, so a spec amount is always pickable.
 - `PACKS` p1–p5 + `custom`. `S.packs[id] = true` means unlocked.
 - Progress per drink: Leitner box 1–5. Right → box+1, wrong → box 1. "Solid" = box ≥ 3. Next pack is suggested at 80% solid.
+- `S.history`: one entry per rung-in ticket, newest last, capped at 1000. `{id, ts, level, pace (L3), limitSec, elapsedSec, chk, tbl, srv, order[], items[], flags[]}`. Each item: `{drinkId, drinkName, drink:{family, glass, color}, ticket:{mods, serve, garnish, base}, build:{ings, method, serve, garnish}, expected, result}`. `expected` is a copy of `expected()` at ring time, so editing or deleting a drink never changes an old ticket. `result` is `{ingredients, amounts, method, serve, garnish}` as `'ok'|'miss'` plus `ok`.
+- History detail rebuilds a round with `fromEntry()` and renders it with the same `ticketHTML()` / `results()` as the live drill. The table re-grades the stored build against the stored spec, so a later grading-rule change shows in old detail tables. List markers and the review log use the saved `result` and never change.
+- `S.reviews`: the flat review log FSRS will read. One row per drink per ticket, capped at 5000: `{ts, drinkId, ok, parts:{ingredients, amounts, method, serve, garnish}, level, elapsedSec}`.
+- Flags ("This should've counted."): on `entry.flags`, one per drink per ticket, `{ts, drinkId, part, row, yours, spec, note}`. `part` is a result key or `'drink'` if she didn't tap a row. Flags never change a grade, progress, or the review log. They're feedback for me. "Copy flags" in Packs makes a plain-text list: `[2026-12-02] Margarita, garnish: built Lime wedge, spec Lime wheel. Note: '...'`.
 - `CAT` = ingredient categories + colors. `GL` = glass SVG shapes. `glassSVG()` draws the glass from `glass` text keywords, `color`, serve, garnish.
 
 ### Grading rules
@@ -71,8 +76,9 @@ When in doubt, build the smallest version and let her react. Her reaction is the
 
 1. **Repo + Pages:** `index.html` at the root, Pages serving from `main`.
 2. **Make it an installable PWA:** `manifest.webmanifest` (name "Ticket Rail", standalone, theme color from the walnut/copper palette, no purple), app icons (192, 512, maskable; a simple ticket or glass mark), and a small service worker that caches `index.html` + fonts for offline use. Register it from `index.html`. Test "Add to Home Screen" on iOS Safari and Android Chrome.
-3. **Split files only if it helps.** Pulling `DEFAULTS` into `drinks.js` or `drinks.json` is fine if editing gets painful. Keep zero-build.
-4. Later ideas, only after she asks: house-spec mode (her bar's recipes override classics), a "call drinks" quick-ticket pack (`TITO'S SODA LIME`, `JAMESON NEAT WATER BACK`), stats on which component she misses most (`prog.miss` already tracks it).
+3. **History before spacing and stars.** Ticket history, the review log and flags are in. FSRS spacing (replacing Leitner box picks in `pickDrinks()`) and progress stars come next and read `S.reviews`, not the tickets.
+4. **Split files only if it helps.** Pulling `DEFAULTS` into `drinks.js` or `drinks.json` is fine if editing gets painful. Keep zero-build.
+5. Later ideas, only after she asks: house-spec mode (her bar's recipes override classics), a "call drinks" quick-ticket pack (`TITO'S SODA LIME`, `JAMESON NEAT WATER BACK`), stats on which component she misses most (`prog.miss` already tracks it).
 
 ## Testing
 
@@ -82,6 +88,7 @@ Run `node tests/run.js` (no dependencies). It pulls the app `<script>` out of `i
 - Pour picker: a bottle can't enter the tin without an amount, cancel adds nothing, tapping a tin row changes the amount, no duplicate bottles.
 - Garnish tiers: wedge on a plain Margarita passes with a note, olive on a Margarita fails, salt on NO SALT fails, olive on a TWIST Martini fails, plus flourish and family cases.
 - Migration from old saved data, and amount misses tracked apart from bottle misses.
+- History: one entry per rung ticket with a copied spec, the 1000 cap, a full phone pruning the log while progress still saves, editing or deleting a drink leaving old entries alone, review rows matching history, flags saving without changing grades, and old backups (with no history, or a bare drink array) still restoring.
 - A level 2 round built from spec runs end to end, clicked through the real handlers.
 
 The harness hooks in by replacing the script's final `route();\n}`. If you change how the script ends, update `tests/run.js`.

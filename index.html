@@ -34,7 +34,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
 h1{font-size:22px;font-weight:800;margin:0;letter-spacing:-.01em}
 .tally{font-size:13px;color:var(--muted)}
 nav{max-width:640px;margin:0 auto;display:flex;padding:0 8px}
-nav a{flex:1;text-align:center;padding:12px 4px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;min-height:44px}
+nav a{flex:1;text-align:center;padding:12px 2px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;min-height:44px}
 nav a.on{color:var(--ink);border-color:var(--cu)}
 main{max-width:640px;margin:0 auto;padding:16px 16px 80px}
 section[hidden]{display:none}
@@ -160,18 +160,38 @@ background:var(--cu);color:var(--cu-ink);border-color:var(--cu);border-radius:12
 .upd[hidden]{display:none}
 .jb.fill{background:color-mix(in srgb,var(--c) 30%,transparent)}
 .jb.on{background:color-mix(in srgb,var(--c) 55%,transparent)}
+.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+/* history + flags */
+.hrow{display:block;padding:10px 14px;margin-top:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}
+.hrow:focus-visible,.back:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+.hm{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;font-size:13px;color:var(--muted)}
+.hn{display:block;font-weight:600;margin-top:2px}
+.hm{align-items:center}
+.hn .bad{font-weight:600}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.tag.fl{background:color-mix(in srgb,var(--cu) 18%,transparent);color:var(--cu)}
+.flagb{margin-top:10px;font-size:14px}
+.flagb.flagged{border-color:var(--cu);color:var(--cu);background:color-mix(in srgb,var(--cu) 14%,transparent);font-weight:600}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;text-align:left;border-radius:10px;margin-top:6px;padding:8px 12px}
+.frow small{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.frow.on{border:2px solid var(--cu);background:color-mix(in srgb,var(--cu) 14%,transparent)}
+.frow .mk{margin:0}.f-ok{background:color-mix(in srgb,var(--ok) 12%,transparent)}.f-bad{background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.f-ok .mk{color:var(--ok)}.f-bad .mk{color:var(--bad)}
+.back{display:inline-flex;align-items:center;min-height:44px;color:var(--cu);font-weight:600;text-decoration:none}
 .jig-cap{position:absolute;left:calc(100% + 6px);font-size:12px;color:var(--muted);white-space:nowrap;line-height:1.2}
 </style>
 </head>
 <body>
 <header>
   <div class="top"><h1>Ticket Rail</h1><span class="tally" id="tally"></span></div>
-  <nav><a href="#drill" data-v="drill">Drill</a><a href="#dictionary" data-v="dictionary">Dictionary</a><a href="#edit" data-v="edit">Packs</a></nav>
+  <nav><a href="#drill" data-v="drill">Drill</a><a href="#dictionary" data-v="dictionary">Dictionary</a><a href="#edit" data-v="edit">Packs</a><a href="#history" data-v="history">History</a></nav>
 </header>
 <main>
   <section id="v-drill"></section>
   <section id="v-dictionary" hidden></section>
   <section id="v-edit" hidden></section>
+  <section id="v-history" hidden></section>
 </main>
 <button class="upd" id="upd" hidden>New version ready. Tap to update.</button>
 <script>
@@ -382,7 +402,23 @@ S.prog=S.prog||{};S.deleted=S.deleted||[];S.packs=S.packs||{p1:true,custom:true}
 S.level=S.level||1;S.pace=PACE[S.pace]?S.pace:'Standard';
 S.drinks=S.drinks.map(d=>{const o=DEFAULTS.find(x=>x.id===d.id);return o&&!d.edited?clone(o):{pack:'custom',...d}});
 for(const o of DEFAULTS)if(!S.drinks.some(d=>d.id===o.id)&&!S.deleted.includes(o.id))S.drinks.push(clone(o));
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* History, the review log and flags live under their own key. If the phone runs out of room,
+   only that write fails and prunes. Drinks, packs and progress always save. */
+const LKEY=KEY+'.log',H_CAP=1000,R_CAP=5000;
+let LG=null;try{LG=JSON.parse(localStorage.getItem(LKEY))}catch(e){}
+S.history=LG&&Array.isArray(LG.history)?LG.history:[];S.reviews=LG&&Array.isArray(LG.reviews)?LG.reviews:[];
+const save=()=>{try{const {history,reviews,...core}=S;localStorage.setItem(KEY,JSON.stringify(core))}catch(e){}};
+/* Drop the oldest quarter. Flagged tickets go last, since they're feedback. */
+function pruneHist(){const h=S.history,n=Math.max(1,Math.ceil(h.length/4)),drop=new Set(h.filter(x=>!(x.flags&&x.flags.length)).slice(0,n));
+  for(const x of h){if(drop.size>=n)break;drop.add(x)}S.history=h.filter(x=>!drop.has(x))}
+function saveLog(){
+  if(S.history.length>H_CAP)S.history=S.history.slice(-H_CAP);if(S.reviews.length>R_CAP)S.reviews=S.reviews.slice(-R_CAP);
+  for(let n=0;n<40;n++){
+    try{localStorage.setItem(LKEY,JSON.stringify({history:S.history,reviews:S.reviews}));return true}catch(e){}
+    if(S.history.length)pruneHist();else if(S.reviews.length)S.reviews=S.reviews.slice(Math.ceil(S.reviews.length/4));else break;
+  }
+  return false;
+}
 save();
 const P=id=>S.prog[id]||(S.prog[id]={box:1,seen:0,right:0,miss:{ingredients:0,amounts:0,method:0,serve:0,garnish:0}});
 const unlocked=d=>!!S.packs[d.pack||'custom'];
@@ -534,10 +570,10 @@ function tick(){
   const el=document.getElementById('timer');if(!el||!cur||!cur.limit||cur.stage==='done')return;
   const left=cur.limit-(Date.now()-cur.start)/1000;el.textContent=left>=0?mmss(left):mmss(left)+' over';el.classList.toggle('over',left<0);
 }
-function ticketHTML(){
-  const now=new Date(cur.start).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+function ticketHTML(r=cur){
+  const cur=r,sd=new Date(r.start),now=(r.entry?sd.toLocaleDateString([],{month:'short',day:'numeric'})+' ':'')+sd.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
   let h=`<div class="printer"></div><div class="ticket${cur.fresh?' fresh':''}" aria-label="Ticket"><div class="tk-meta"><span>BAR · CHK ${cur.chk}</span><span>${esc(now)}</span><span>TBL ${cur.tbl} · SERVER ${esc(cur.srv.toUpperCase())}</span><span>${cur.items.length} ITEM${cur.items.length>1?'S':''}</span></div>`;
-  if(cur.limit)h+=`<div class="tk-timer" id="timer" aria-live="off"></div>`;
+  if(cur.limit&&!r.entry)h+=`<div class="tk-timer" id="timer" aria-live="off"></div>`;
   cur.items.forEach((it,i)=>{
     const mods=(it.t.mods||(it.t.text?[it.t.text]:[])).map(m=>`<div class="tk-mod">${esc(m)}</div>`).join('');
     const oi=cur.order.indexOf(i),inner=`<div class="tk-name"><span class="q">1</span><span>${esc(it.d.name)}</span>${cur.stage!=='build'&&oi>=0&&cur.items.length>1?`<span class="badge">${oi+1}</span>`:''}</div>${mods}`;
@@ -576,28 +612,30 @@ function drill(){
       `<div class="blk sec" style="--c:${SECC.garnish}"><div class="lbl"><span>Garnish</span></div><div class="chips">${seg('garnish',garnNames(),b.garnish,SECC.garnish)}</div></div>`+
       `<div class="nav2">${cur.pos>0?`<button class="btn go" style="background:transparent;color:var(--ink);border-color:var(--line)" data-act="prev">Back</button>`:''}${last?`<button class="btn go" data-act="ring">Ring it in</button>`:`<button class="btn go" data-act="nextitem">Next drink</button>`}</div>`;
     h+=picker();
-  }else h+=results();
+  }else h+=results()+flagSheet();
   el.innerHTML=h;cur.fresh=false;tally();tick();
 }
-function results(){
+function results(r=cur){
+  const cur=r,hist=!!r.entry,fl=hFlags(r.hid);
   let rows=0,ok=0;const parts=[];
   const seq=cur.order.map(i=>cur.items[i]);
-  for(const it of seq){const e=expected(it.d,it.t),c=compare(e,it.b,it.res);rows+=c.total;ok+=c.n;
+  for(const it of seq){const e=it.e||expected(it.d,it.t),c=compare(e,it.b,it.res),ix=cur.items.indexOf(it),f=fl.find(x=>x.drinkId===it.d.id);rows+=c.total;ok+=c.n;
     parts.push(`<section class="drink-res"><h2>${cur.items.length>1?(parts.length+1)+'. ':''}${esc(it.d.name)}</h2>`+
       `<div class="pics"><figure>${glassSVG(it.d,it.b.serve,it.b.garnish,'Your build')}<figcaption>Yours</figcaption></figure><figure>${glassSVG(it.d,e.serve,e.garnish[0],'Spec')}<figcaption>Spec</figcaption></figure></div>`+
       c.html+(FAM[it.d.family]?`<div class="fam"><b>${esc(it.d.family)} family.</b> ${esc(FAM[it.d.family])}</div>`:'')+
-      `<details${cur.items.length===1?' open':''}><summary>Full spec card</summary>${specCard(it.d)}</details></section>`)}
+      (r.hid?`<button class="chip flagb${f?' flagged':''}" data-act="flag" data-val="${r.hid}|${ix}">${f?'Flagged. Tap to edit.':'This should\'ve counted.'}</button>`:'')+
+      (hist?'':`<details${cur.items.length===1?' open':''}><summary>Full spec card</summary>${specCard(it.d)}</details>`)+'</section>')}
   const all=cur.items.every(it=>it.res.ok);
   let h=`<div class="verdict"><p class="v-head ${all?'ok':'bad'}">${all?'Clean ticket.':ok+' of '+rows+' right.'}</p>`;
   if(cur.limit){const over=cur.elapsed>cur.limit;h+=`<p class="${over?'bad':'ok'}"><b>Rung in at ${mmss(cur.elapsed)}</b> of ${mmss(cur.limit)}${over?`, ${Math.round(cur.elapsed-cur.limit)} seconds over.`:'. In time.'}</p>`}
   if(cur.items.length>1){
-    const es=seq.map(it=>({n:it.d.name,r:RANK(expected(it.d,it.t))}));
+    const es=seq.map(it=>({n:it.d.name,r:RANK(it.e||expected(it.d,it.t))}));
     let msg='Your order matches the usual logic.';
     outer:for(let i=0;i<es.length;i++)for(let j=i+1;j<es.length;j++)if(es[i].r>es[j].r){msg=`The ${esc(es[j].n)} could come before the ${esc(es[i].n)}. ${esc(LATE[es[i].r]||FIRST[es[j].r]||'')}`;break outer}
     const sug=[...es].sort((a,b)=>a.r-b.r).map((x,i)=>`${i+1}. ${esc(x.n)}`).join('  ');
     h+=`<div class="coach"><p><b>Order of operations.</b> ${msg}</p><p class="muted">One common order: ${sug}</p><p class="muted">Order isn't scored. Every bar's flow is a little different, and it depends on the ice.</p></div>`;
   }
-  return h+parts.join('')+`<button class="btn go" data-act="next">Next ticket</button></div>`;
+  return h+parts.join('')+(hist?`<a class="btn go" href="#history" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Back to history</a>`:`<button class="btn go" data-act="next">Next ticket</button>`)+'</div>';
 }
 const seg=(act,opts,val,c)=>opts.map(o=>`<button class="chip${c?' cc':''}${o===val?' on':''}"${c?` style="--c:${c}"`:''} data-act="${act}" data-val="${esc(o)}" aria-pressed="${o===val}">${esc(o)}</button>`).join('');
 function poolNames(){const s=new Set(BASE);for(const d of live())for(const i of d.ingredients){s.add(i.name);for(const a of i.alts||[])s.add(a.name)}
@@ -650,15 +688,107 @@ function rail(inB){
   return groups.filter(g=>g[1].length).map(([c,ns])=>`<div class="grp" style="--c:${c[1]}"><i></i>${esc(c[0])}</div><div class="chips">${ns.map(n=>`<button class="chip cc${inB.has(n)?' used':''}" style="--c:${c[1]}" data-act="add" data-val="${esc(n)}">${esc(n)}</button>`).join('')}</div>`).join('');
 }
 function tally(){const ds=live();document.getElementById('tally').textContent=`${ds.filter(solid).length} of ${ds.length} solid`}
+const PARTS=['ingredients','amounts','method','serve','garnish'];
+/* 'ok' or 'miss' per part. ingredients = wrong, missing or extra bottle. amounts = right bottle, wrong amount. */
+const parts=r=>({ingredients:r.ings.some(i=>i.st==='missing')||r.extras.length?'miss':'ok',amounts:r.ings.some(i=>i.st==='amt')?'miss':'ok',
+  method:r.method?'ok':'miss',serve:r.serve?'ok':'miss',garnish:r.garnish?'ok':'miss'});
+/* One history entry per ticket. The spec is copied, so editing a drink later never changes what she was graded against. */
+function logTicket(){
+  const ts=Date.now(),el=Math.round(cur.elapsed*10)/10;
+  const h={id:'h'+ts.toString(36)+Math.random().toString(36).slice(2,6),ts,level:cur.L,...(cur.L===3?{pace:S.pace}:{}),limitSec:cur.limit,elapsedSec:el,
+    chk:cur.chk,tbl:cur.tbl,srv:cur.srv,order:[...cur.order],
+    items:cur.items.map(it=>({drinkId:it.d.id,drinkName:it.d.name,drink:{family:it.d.family||'',glass:it.d.glass||'',color:it.d.color||''},
+      ticket:clone({mods:it.t.mods||(it.t.text?[it.t.text]:[]),serve:it.t.serve,garnish:it.t.garnish,base:it.t.base}),
+      build:clone(it.b),expected:clone(it.e),result:{...parts(it.res),ok:it.res.ok}})),flags:[]};
+  S.history.push(h);
+  for(const x of h.items){const {ok,...pt}=x.result;S.reviews.push({ts,drinkId:x.drinkId,ok,parts:pt,level:h.level,elapsedSec:el})}
+  saveLog();return h.id;
+}
 function ring(){
   cur.elapsed=(Date.now()-cur.start)/1000;
-  for(const it of cur.items){const e=expected(it.d,it.t),r=grade(e,it.b),p=P(it.d.id);it.res=r;
+  for(const it of cur.items){const e=expected(it.d,it.t),r=grade(e,it.b),p=P(it.d.id);it.res=r;it.e=e;
     p.seen++;if(r.ok){p.right++;p.box=Math.min(5,p.box+1)}else{p.box=1;
       /* ingredients = wrong, missing or extra bottle. amounts = right bottle, wrong amount. Older saves get amounts on their first miss. */
       const m=p.miss||(p.miss={}),bump=k=>m[k]=(m[k]||0)+1;
       if(r.ings.some(i=>i.st==='missing')||r.extras.length)bump('ingredients');if(r.ings.some(i=>i.st==='amt'))bump('amounts');
       if(!r.method)bump('method');if(!r.serve)bump('serve');if(!r.garnish)bump('garnish');}}
-  cur.stage='done';save();drill();window.scrollTo({top:0});
+  cur.stage='done';save();cur.hid=logTicket();drill();window.scrollTo({top:0});
+}
+
+/* ---------- history ---------- */
+let hFilter='All',hq='',flagFor=null;
+const hEntry=id=>S.history.find(h=>h.id===id);
+const hFlags=id=>{const h=id&&hEntry(id);return h?h.flags||[]:[]};
+const hClean=h=>h.items.every(x=>x.result&&x.result.ok);
+/* Rebuild a round from a saved entry, so the results view renders it exactly like a live one. */
+function fromEntry(h){
+  return {entry:h,hid:h.id,L:h.level,stage:'done',fresh:false,pos:0,order:h.order,chk:h.chk,tbl:h.tbl,srv:h.srv||'',
+    start:h.ts-(h.elapsedSec||0)*1000,limit:h.limitSec||0,elapsed:h.elapsedSec||0,
+    items:h.items.map(x=>({d:{id:x.drinkId,name:x.drinkName,...x.drink,ingredients:x.expected.ings},t:x.ticket,b:x.build,e:x.expected,res:grade(x.expected,x.build)}))};
+}
+/* The rows of the comparison table, as plain text, for the flag box and Copy flags. */
+function plainRows(e,b,r){
+  const R=[];
+  for(const i of r.ings){
+    if(i.st==='missing')R.push({part:'ingredients',row:i.x.name,yours:'Missing',spec:fmt(i.x.amt),ok:false});
+    else R.push({part:i.st==='amt'?'amounts':'ingredients',row:i.x.name,yours:(i.y.name!==i.x.name?i.y.name+' ':'')+fmt(i.y.amt),spec:fmt(i.want),ok:i.st==='ok'});
+  }
+  for(const x of r.extras)R.push({part:'ingredients',row:x.name,yours:fmt(x.amt),spec:'Not in this drink',ok:false});
+  R.push({part:'method',row:'Method',yours:b.method||'None',spec:e.method,ok:r.method});
+  R.push({part:'serve',row:'Serve',yours:b.serve||'None',spec:e.serve,ok:r.serve});
+  R.push({part:'garnish',row:'Garnish',yours:b.garnish||'None',spec:e.garnish.join(' or '),ok:r.garnish});
+  return R;
+}
+function flagRows(h,i){const x=h.items[i],e=x.expected,b=x.build;return plainRows(e,b,grade(e,b))}
+/* The flag box. Feedback for the builder: it never changes a grade or progress. */
+function flagSheet(){
+  if(!flagFor)return '';const h=hEntry(flagFor.hid);if(!h){flagFor=null;return ''}
+  const x=h.items[flagFor.i],rows=flagRows(h,flagFor.i).map((r,k)=>({...r,k})).sort((a,b)=>a.ok-b.ok);
+  return `<div class="sheet-bg" data-act="fcancel"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fl-h" style="--c:var(--cu)">`+
+    `<h2 id="fl-h" tabindex="-1">This should've counted</h2><p class="muted pk-sub">${esc(x.drinkName)}. Tap the row you think was right.</p>`+
+    rows.map(r=>`<button class="frow ${r.ok?'f-ok':'f-bad'}${flagFor.k===r.k?' on':''}" data-act="fpart" data-val="${r.k}" aria-pressed="${flagFor.k===r.k}"><b>${esc(r.row)}</b><span class="mk">${r.ok?'✓':'✗'}</span><small>Yours: ${esc(r.yours)}. Spec: ${esc(r.spec)}.</small></button>`).join('')+
+    `<label class="lbl" for="fl-note" style="display:block;margin-top:14px">What did you do, and why is it right? <span class="muted">Optional</span></label><textarea id="fl-note" style="font-family:inherit;font-size:16px;min-height:90px">${esc(flagFor.note||'')}</textarea>`+
+    `<p class="hint">This goes to the list of tickets to look at again. Your grade stays as it is.</p>`+
+    `<button class="btn go" data-act="fsave">Save flag</button>`+(flagFor.had?`<button class="btn go ghost" data-act="fremove">Remove flag</button>`:'')+`<button class="btn go ghost" data-act="fcancel">Cancel</button></div>`;
+}
+function openFlag(hid,i){
+  const h=hEntry(hid);if(!h||!h.items[i])return;const f=(h.flags||[]).find(x=>x.drinkId===h.items[i].drinkId);
+  const k=f?flagRows(h,i).findIndex(r=>r.row===f.row&&r.part===f.part):-1;
+  flagFor={hid,i,k:k>=0?k:null,note:f?f.note:'',had:!!f};
+}
+const noteVal=()=>{const t=document.getElementById('fl-note');if(flagFor&&t&&typeof t.value==='string')flagFor.note=t.value};
+function saveFlag(){
+  const h=hEntry(flagFor.hid),x=h.items[flagFor.i],r=flagFor.k!=null?flagRows(h,flagFor.i)[flagFor.k]:null;
+  const f={ts:Date.now(),drinkId:x.drinkId,part:r?r.part:'drink',row:r?r.row:'',yours:r?r.yours:'',spec:r?r.spec:'',note:(flagFor.note||'').trim()};
+  h.flags=(h.flags||[]).filter(y=>y.drinkId!==x.drinkId).concat(f);saveLog();
+}
+const pad=n=>String(n).padStart(2,'0');
+/* Plain text for the builder: [date] Drink, part: built X, spec Y. Note: '...' */
+function flagLines(){
+  const out=[];
+  for(const h of S.history)for(const f of h.flags||[]){
+    const d=new Date(f.ts),day=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,x=h.items.find(y=>y.drinkId===f.drinkId),name=x?x.drinkName:f.drinkId;
+    const what=f.part==='drink'?'whole drink':['Method','Serve','Garnish'].includes(f.row)?f.row.toLowerCase():f.row+(f.part==='amounts'?' amount':'');
+    out.push(`[${day}] ${name}, ${what}`+(f.part==='drink'?'.':`: built ${f.yours}, spec ${f.spec}.`)+(f.note?` Note: '${f.note}'`:''));
+  }
+  return out.join('\n');
+}
+function hList(){
+  const s=hq.trim().toLowerCase();
+  const hs=S.history.filter(h=>(hFilter!=='Missed only'||!hClean(h))&&(hFilter!=='Flagged'||(h.flags&&h.flags.length))&&(!s||h.items.some(x=>x.drinkName.toLowerCase().includes(s)))).reverse();
+  if(!S.history.length)return '<p class="empty">Ring in a ticket and it\'ll show up here.</p>';
+  if(!hs.length)return '<p class="empty">No tickets match.</p>';
+  return hs.map(h=>{const d=new Date(h.ts),when=d.toLocaleDateString([],{month:'short',day:'numeric'})+', '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),c=hClean(h),fl=h.flags&&h.flags.length;
+    return `<a class="hrow" href="#history/${h.id}"><span class="hm"><span>${esc(when)} · Level ${h.level}${h.level===3?' · '+mmss(h.elapsedSec||0):''}</span>`+
+      `<span class="tags"><span class="tag${c?'':' bad'}">${c?'Clean':'Missed'}</span>${fl?'<span class="tag fl">Flagged</span>':''}</span></span>`+
+      `<span class="hn">${h.order.map(i=>h.items[i]).map(x=>`<span${x.result.ok?'':' class="bad"'}>${esc(x.drinkName)}</span>`).join(', ')}</span></a>`}).join('');
+}
+function hist(arg){
+  const el=document.getElementById('v-history');
+  if(arg){const h=hEntry(arg);
+    el.innerHTML=`<a class="back" href="#history">Back to history</a>`+(h?ticketHTML(fromEntry(h))+results(fromEntry(h))+flagSheet():'<p class="empty">That ticket isn\'t in your history anymore.</p>');return}
+  el.innerHTML=`<h2 style="margin-top:4px">History</h2><p class="muted">Your last ${H_CAP} tickets, newest first. Tap one to see it again.</p>`+
+    `<input type="search" id="hq" placeholder="Search by drink" value="${esc(hq)}" aria-label="Search history"><div class="seg">${seg('hfilt',['All','Missed only','Flagged'],hFilter)}</div><div id="hres">${hList()}</div>`;
 }
 
 /* ---------- dictionary ---------- */
@@ -695,8 +825,10 @@ function edit(){
     h+=`<div class="pack${on?'':' off'}"><div class="pack-h"><span><b>${esc(p.name)}</b> ${on?`<span class="tag">${ds.filter(solid).length} of ${ds.length} solid</span>`:rp&&rp.id===p.id?'<span class="tag">Ready</span>':'<span class="tag lk">Locked</span>'}</span><button class="chip${on?'':' cc on'}" ${on?'':`style="--c:#2c7243"`} data-act="${on?'lock':'unlock'}" data-val="${p.id}">${on?'Lock':'Unlock'}</button></div><p class="muted" style="margin:6px 0 0">${ds.map(d=>esc(d.name)).join(', ')}</p></div>`}
   h+=`<p class="hint" id="pmsg"></p><h2>Drink list</h2><div class="ed-row"><span class="muted">${S.drinks.length} drinks. Edits save on this phone.</span><button class="chip" data-act="new">Add drink</button></div>`;
   h+=S.drinks.map((d,i)=>`<div class="ed-row"><span><b>${esc(d.name)}</b><br><span class="muted">${esc(packName(d.pack||'custom'))} · ${(d.tickets||[]).length} tickets</span></span><span class="chips"><button class="chip" data-act="ed" data-val="${i}">Edit</button><button class="chip${delArm===i?' danger':''}" data-act="del" data-val="${i}">${delArm===i?'Tap again':'Delete'}</button></span></div>`).join('');
-  h+=`<h2>Backup</h2><p class="muted">Phone browsers sometimes clear saved data. Copy the backup somewhere safe (it includes your drinks, packs and progress), and paste it back here to restore, on this page or a new one.</p>
-  <textarea id="io" aria-label="Backup JSON">${esc(io)}</textarea><div class="chips" style="margin-top:8px"><button class="chip" data-act="export">Copy backup</button><button class="chip" data-act="import">Restore from box</button><button class="chip danger" data-act="reset">${delArm==='reset'?'Tap again to reset':'Reset everything'}</button></div><p class="hint" id="iomsg"></p>`;
+  h+=`<h2>Backup</h2><p class="muted">Phone browsers sometimes clear saved data. Copy the backup somewhere safe (it includes your drinks, packs and progress), and paste it back here to restore, on this page or a new one. It includes your ticket history and flags too.</p>
+  <textarea id="io" aria-label="Backup JSON">${esc(io)}</textarea><div class="chips" style="margin-top:8px"><button class="chip" data-act="export">Copy backup</button><button class="chip" data-act="import">Restore from box</button><button class="chip danger" data-act="reset">${delArm==='reset'?'Tap again to reset':'Reset everything'}</button></div><p class="hint" id="iomsg"></p>
+  <h3 style="margin-top:16px">Flags</h3><p class="muted">${(n=>n?`${n} flagged drink${n>1?'s':''}. Copy them as a plain list to send along.`:'No flags yet. Tap "This should\'ve counted." on any result to add one.')(S.history.reduce((a,h)=>a+(h.flags||[]).length,0))}</p>
+  <div class="chips"><button class="chip" data-act="flagcopy">Copy flags</button></div><p class="hint" id="flmsg"></p>`;
   el.innerHTML=h;
 }
 function editForm(el){
@@ -733,11 +865,11 @@ function readForm(){
 }
 
 /* ---------- routing + events ---------- */
-const VIEWS={drill,dictionary:dict,edit};
-function route(){const v=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'drill';
+const VIEWS={drill,dictionary:dict,edit,history:hist};
+function route(){const [hv,arg]=location.hash.slice(1).split('/'),v=VIEWS[hv]?hv:'drill';
   for(const k in VIEWS)document.getElementById('v-'+k).hidden=k!==v;
-  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));VIEWS[v]();tally()}
-addEventListener('hashchange',route);
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));VIEWS[v](arg);tally()}
+addEventListener('hashchange',()=>{flagFor=null;route();window.scrollTo({top:0})});
 const curItem=()=>cur.items[cur.order[cur.pos]];
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.val;
@@ -754,7 +886,17 @@ document.addEventListener('click',ev=>{
   else if(a==='nextitem'){pick=null;cur.pos++;drill();window.scrollTo({top:0})}
   else if(a==='prev'){pick=null;cur.pos--;drill();window.scrollTo({top:0})}
   else if(a==='ring')ring();
-  else if(a==='next'){cur=null;drill();window.scrollTo({top:0})}
+  else if(a==='next'){cur=null;flagFor=null;drill();window.scrollTo({top:0})}
+  else if(a==='flag'){const [hid,i]=v.split('|');openFlag(hid,+i);route();const t=document.getElementById('fl-h');if(t&&t.focus)t.focus()}
+  else if(a==='fpart'){if(!flagFor)return;noteVal();flagFor.k=flagFor.k===+v?null:+v;route()}
+  else if(a==='fsave'){if(!flagFor)return;noteVal();saveFlag();flagFor=null;route()}
+  else if(a==='fremove'){if(!flagFor)return;const h=hEntry(flagFor.hid),id=h.items[flagFor.i].drinkId;h.flags=(h.flags||[]).filter(y=>y.drinkId!==id);saveLog();flagFor=null;route()}
+  else if(a==='fcancel'){flagFor=null;route()}
+  else if(a==='hfilt'){hFilter=v;hist()}
+  else if(a==='flagcopy'){const t=flagLines();io=t;edit();const m=document.getElementById('flmsg');
+    if(!t){m.textContent='No flags yet.';return}
+    const fail=()=>m.textContent='Copy blocked here. The list is in the backup box above. Select it and copy.';
+    try{navigator.clipboard.writeText(t).then(()=>m.textContent='Copied. The list is in the backup box above too.',fail)}catch(e){fail()}}
   else if(a==='lvl'){S.level=+v;save();cur=null;drill()}
   else if(a==='pace'){S.pace=v;save();cur=null;drill()}
   else if(a==='nobanner'){bannerOff=true;drill()}
@@ -780,14 +922,18 @@ document.addEventListener('click',ev=>{
   else if(a==='import'){const m=document.getElementById('iomsg');try{const raw=JSON.parse(document.getElementById('io').value),full=raw&&!Array.isArray(raw)&&Array.isArray(raw.drinks),d=full?raw.drinks:raw;
     if(!Array.isArray(d)||!d.every(x=>x&&x.name&&Array.isArray(x.ingredients)&&Array.isArray(x.garnish)))throw 0;
     S.drinks=d.map(x=>({tickets:[],pack:'custom',...x,id:x.id||('d'+Math.random().toString(36).slice(2))}));
-    if(full){S.prog=raw.prog||{};S.packs=raw.packs||S.packs;S.deleted=raw.deleted||[];S.level=raw.level||1;S.pace=PACE[raw.pace]?raw.pace:'Standard'}
-    cur=null;io='';save();edit();document.getElementById('iomsg').textContent='Restored '+d.length+' drinks'+(full?' and your progress.':'.')}
+    if(full){S.prog=raw.prog||{};S.packs=raw.packs||S.packs;S.deleted=raw.deleted||[];S.level=raw.level||1;S.pace=PACE[raw.pace]?raw.pace:'Standard';
+      /* older backups have no history: keep what's on this phone */
+      if(Array.isArray(raw.history))S.history=raw.history.filter(h=>h&&h.id&&Array.isArray(h.items)&&Array.isArray(h.order));
+      if(Array.isArray(raw.reviews))S.reviews=raw.reviews.filter(r=>r&&r.drinkId)}
+    cur=null;io='';save();saveLog();edit();document.getElementById('iomsg').textContent='Restored '+d.length+' drinks'+(full?' and your progress.':'.')}
     catch(e){m.textContent='That doesn\'t look like a Ticket Rail backup.'}}
-  else if(a==='reset'){if(delArm==='reset'){S={drinks:clone(DEFAULTS),prog:{},deleted:[],packs:{p1:true,custom:true},level:1,pace:'Standard'};cur=null;delArm=null;save()}else delArm='reset';edit()}
+  else if(a==='reset'){if(delArm==='reset'){S={drinks:clone(DEFAULTS),prog:{},deleted:[],packs:{p1:true,custom:true},level:1,pace:'Standard',history:[],reviews:[]};cur=null;delArm=null;save();saveLog()}else delArm='reset';edit()}
   tally();
 });
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&pick){pick=null;drill()}});
-document.addEventListener('input',ev=>{if(ev.target.id==='q'){q=ev.target.value;document.getElementById('dres').innerHTML=dictResults(q.toLowerCase())}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&pick){pick=null;drill()}else if(ev.key==='Escape'&&flagFor){flagFor=null;route()}});
+document.addEventListener('input',ev=>{if(ev.target.id==='q'){q=ev.target.value;document.getElementById('dres').innerHTML=dictResults(q.toLowerCase())}
+  else if(ev.target.id==='hq'){hq=ev.target.value;document.getElementById('hres').innerHTML=hList()}});
 timerH=setInterval(tick,250);
 route();
 }

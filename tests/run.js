@@ -10,12 +10,13 @@ const ANCHOR = '\nroute();\n}';
 if (!m[1].endsWith(ANCHOR)) throw new Error('App script no longer ends with route(); }');
 // Expose internals for testing. Getters keep cur and pick live.
 const SRC = m[1].slice(0, -2) + `
-globalThis.__TR={S,DEFAULTS,AMTS,GARN,expected,grade,gradeGarn,pours,poolNames,newRound,ring,drill,
-  get cur(){return cur},set cur(v){cur=v},get pick(){return pick}};
+globalThis.__TR={get S(){return S},DEFAULTS,AMTS,GARN,expected,grade,gradeGarn,pours,poolNames,newRound,ring,drill,hist,hList,results,ticketHTML,fromEntry,flagLines,saveLog,
+  get cur(){return cur},set cur(v){cur=v},get pick(){return pick},get flagFor(){return flagFor},set hFilter(v){hFilter=v}};
 }`;
 
-function boot(saved) {
+function boot(saved, opts = {}) {
   const store = new Map(saved ? [['ticketrail.v1', JSON.stringify(saved)]] : []);
+  if (opts.log) store.set('ticketrail.v1.log', JSON.stringify(opts.log));
   const els = {}, handlers = {};
   const el = id => els[id] || (els[id] = { id, innerHTML: '', textContent: '', hidden: false, focus() {}, classList: { toggle() {} } });
   const document = {
@@ -24,8 +25,11 @@ function boot(saved) {
   };
   const ctx = {
     document, console, JSON, Math, Date, Set, Map, Object, Array, String, Number,
-    localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)) },
-    location: { hash: '#drill', protocol: 'file:' }, navigator: {},
+    localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => {
+      // opts.quota: the log key throws past this many characters, like a full phone
+      if (opts.quota && k === 'ticketrail.v1.log' && String(v).length > opts.quota) throw new Error('QuotaExceededError');
+      store.set(k, String(v)); } },
+    location: { hash: '#drill', protocol: 'file:' }, navigator: { clipboard: { writeText: t => { ctx.clipboard = t; return { then: f => f() }; } } },
     addEventListener() {}, setInterval: () => 0, scrollTo() {},
   };
   ctx.window = ctx; ctx.globalThis = ctx;
@@ -37,6 +41,8 @@ function boot(saved) {
     for (const f of handlers.click || []) f({ target: { closest: () => btn } });
   };
   T.saved = () => JSON.parse(store.get('ticketrail.v1'));
+  T.savedLog = () => JSON.parse(store.get('ticketrail.v1.log') || 'null');
+  T.el = el; T.ctx = ctx; T.store = store;
   return T;
 }
 
@@ -214,6 +220,166 @@ const gradeG = (T, id, ti, g) => { const d = D(T, id), e = T.expected(d, d.ticke
     }
     ok(c.stage === 'done' && c.items.every(it => it.res && it.res.ok), `level 2 round built from spec is clean (${c.items.map(i => i.d.name).join(', ')})`);
   }
+}
+
+/* ---------------- history, review log, flags ---------------- */
+// Build the current single-drink round from spec, optionally with a garnish, and ring it in.
+function ringSpec(T, id, ti, garnish) {
+  const it = setRound(T, id, ti), e = T.expected(it.d, it.t);
+  it.b = specBuild(e, garnish); T.ring(); return it;
+}
+{
+  section('History');
+  const T = boot();
+  ok(T.S.history.length === 0 && T.S.reviews.length === 0, 'existing users start with empty history');
+  ok(!('history' in T.saved()), 'history is not written to the main key');
+  T.el('v-history'); T.hist();
+  ok(/Ring in a ticket and it'll show up here/.test(T.el('v-history').innerHTML), 'empty state copy');
+
+  // Every rung ticket makes exactly one entry, with a copied spec.
+  for (let n = 1; n <= 5; n++) { ringSpec(T, 'margarita', 2); ok(T.S.history.length === n, 'one history entry per ticket'); }
+  let h = T.S.history[4], x = h.items[0];
+  ok(h.id && h.ts && h.level === 1 && h.order.length === 1 && h.chk && h.tbl && h.srv, 'entry has id, ts, level, order, chk, tbl, srv');
+  ok(x.drinkId === 'margarita' && x.drinkName === 'Margarita', 'entry names the drink');
+  ok(x.expected && x.expected.ings.length && x.expected.garnish.includes('Lime wheel'), 'entry has the expected spec');
+  ok(x.expected !== T.cur.items[0].e && x.expected.ings !== T.S.drinks.find(d => d.id === 'margarita').ingredients, 'expected is copied, not referenced');
+  ok(x.result.ok === true && ['ingredients', 'amounts', 'method', 'serve', 'garnish'].every(k => x.result[k] === 'ok'), 'clean result');
+  ok(T.savedLog().history.length === 5, 'history saves to its own key');
+  ok(T.cur.hid === h.id, 'live round knows its history entry');
+
+  // Amount miss vs bottle miss in the result.
+  let it = setRound(T, 'martini', 0); let e = T.expected(it.d, it.t);
+  it.b = specBuild(e); it.b.ings[0].amt = '0.5 oz'; T.ring();
+  x = T.S.history.at(-1).items[0];
+  ok(x.result.amounts === 'miss' && x.result.ingredients === 'ok' && x.result.ok === false, 'right bottle, wrong amount: amounts miss only');
+  it = setRound(T, 'martini', 0); e = T.expected(it.d, it.t);
+  it.b = specBuild(e); it.b.ings[0].name = 'Tequila'; T.ring();
+  x = T.S.history.at(-1).items[0];
+  ok(x.result.ingredients === 'miss' && x.result.amounts === 'ok', 'wrong bottle: ingredients miss');
+
+  // Review log rows match history.
+  const rows = T.S.history.flatMap(h => h.items.map(x => ({ h, x })));
+  ok(T.S.reviews.length === rows.length, `review log has one row per drink per ticket (${T.S.reviews.length} vs ${rows.length})`);
+  ok(rows.every(({ h, x }, i) => { const r = T.S.reviews[i]; const { ok: o, ...pt } = x.result;
+    return r.ts === h.ts && r.drinkId === x.drinkId && r.ok === o && r.level === h.level && r.elapsedSec === h.elapsedSec && JSON.stringify(r.parts) === JSON.stringify(pt); }), 'review rows match history');
+
+  // Editing a drink's spec doesn't change an old entry.
+  const before = JSON.stringify(T.S.history[0]);
+  const mg = T.S.drinks.find(d => d.id === 'margarita');
+  mg.ingredients[0].amt = '4 oz'; mg.garnish = ['Olive']; mg.edited = true; mg.name = 'House Margarita';
+  ok(JSON.stringify(T.S.history[0]) === before, 'editing a drink leaves old entries alone');
+  const rv = T.fromEntry(T.S.history[0]);
+  ok(rv.items[0].res.ok && /Margarita/.test(T.results(rv)) && !/House Margarita/.test(T.results(rv)), 'old entry still grades clean against its copied spec');
+  // Deleted drink still renders.
+  T.S.drinks = T.S.drinks.filter(d => d.id !== 'margarita');
+  T.hist(T.S.history[0].id);
+  ok(/Margarita/.test(T.el('v-history').innerHTML) && /Back to history/.test(T.el('v-history').innerHTML), 'detail renders after the drink is deleted');
+
+  // Level 2 round: one entry with order and every item.
+  for (const p of ['p1', 'p2', 'p3', 'p4', 'p5']) T.S.packs[p] = true;
+  T.S.level = 2; T.cur = null; T.drill();
+  const c = T.cur; c.items.forEach((_, i) => T.click('ord', i)); T.click('begin');
+  for (let k = 0; k < c.items.length; k++) {
+    const it = c.items[c.order[k]], e = T.expected(it.d, it.t);
+    for (const i of e.ings.filter(i => !i.optional)) { T.click('add', i.name); T.click('pour', i.amt); }
+    T.click('method', e.method); T.click('serve', e.serve); T.click('garnish', e.garnish[0]);
+    T.click(k < c.items.length - 1 ? 'nextitem' : 'ring');
+  }
+  h = T.S.history.at(-1);
+  ok(h.level === 2 && h.items.length === c.items.length && JSON.stringify(h.order) === JSON.stringify(c.order), 'level 2 ticket is one entry with order');
+  T.hist(h.id);
+  ok(/Order of operations/.test(T.el('v-history').innerHTML), 'detail shows the coach note on multi-drink tickets');
+
+  // List, filters, search
+  T.hFilter = 'All'; ok((T.hList().match(/class="hrow"/g) || []).length === T.S.history.length, 'list shows every ticket');
+  T.hFilter = 'Missed only'; ok((T.hList().match(/class="hrow"/g) || []).length === 2, 'missed filter');
+  T.hFilter = 'Flagged'; ok(/No tickets match/.test(T.hList()), 'flagged filter, none yet');
+  T.hFilter = 'All';
+}
+{
+  section('History cap and storage');
+  const T = boot();
+  for (let n = 0; n < 1010; n++) ringSpec(T, 'daiquiri', 0);
+  ok(T.S.history.length === 1000 && T.savedLog().history.length === 1000, 'history caps at 1000');
+  ok(T.S.reviews.length === 1010, 'review log keeps rows past the history cap');
+  ok(T.S.history[0].ts <= T.S.history.at(-1).ts, 'oldest dropped first');
+
+  // A full phone: the log prunes, drinks and progress still save.
+  const F = boot(null, { quota: 60000 });
+  for (let n = 0; n < 80; n++) ringSpec(F, 'daiquiri', 0);
+  const lg = F.savedLog();
+  ok(lg && lg.history.length > 0 && lg.history.length < 80, `log prunes when storage is full (kept ${lg && lg.history.length})`);
+  ok(F.saved().prog.daiquiri.seen === 80, 'progress keeps saving when the log is full');
+}
+{
+  section('Flags');
+  const T = boot();
+  ringSpec(T, 'margarita', 2, 'Olive');
+  const h = T.S.history[0], prog = JSON.stringify(T.S.prog), res = JSON.stringify(h.items[0].result), rev = JSON.stringify(T.S.reviews);
+  ok(/This should've counted\./.test(T.results()), 'results show the flag button');
+  T.click('flag', h.id + '|0');
+  ok(T.flagFor && T.flagFor.hid === h.id, 'flag opens the box');
+  ok(/What did you do, and why is it right\?/.test(T.el('v-drill').innerHTML), 'flag box asks for a note');
+  const rows = T.el('v-drill').innerHTML.match(/data-act="fpart" data-val="(\d+)"[^>]*><b>Garnish/);
+  T.click('fpart', rows[1]);
+  T.el('fl-note').value = 'House uses olives.';
+  T.click('fsave');
+  ok(!T.flagFor && h.flags.length === 1, 'flag saved');
+  const f = h.flags[0];
+  ok(f.ts && f.drinkId === 'margarita' && f.part === 'garnish' && f.note === 'House uses olives.', 'flag has ts, drinkId, part, note');
+  ok(JSON.stringify(T.S.prog) === prog && JSON.stringify(h.items[0].result) === res && JSON.stringify(T.S.reviews) === rev, 'flag changes no grade, progress or review');
+  ok(T.savedLog().history[0].flags.length === 1, 'flag is saved to storage');
+  ok(/Flagged\. Tap to edit\./.test(T.results()), 'flagged drink shows on results');
+  T.hFilter = 'Flagged'; ok((T.hList().match(/class="hrow"/g) || []).length === 1 && /tag fl/.test(T.hList()), 'flagged marker in history');
+  // Edit replaces, never duplicates
+  T.click('flag', h.id + '|0'); T.click('fsave');
+  ok(h.flags.length === 1, 'editing a flag keeps one per drink');
+  const line = T.flagLines();
+  ok(/^\[\d{4}-\d\d-\d\d\] Margarita, garnish: built Olive, spec Salt rim or Lime wheel or Lime wedge\. Note: 'House uses olives\.'$/.test(line), 'copy flags line: ' + line);
+  ok(!/—/.test(line), 'no em dash in copied flags');
+  T.location = '#edit'; T.ctx.location.hash = '#edit';
+  T.click('flagcopy');
+  ok(T.ctx.clipboard === line, 'Copy flags puts the list on the clipboard');
+  // Flag from history detail, whole drink
+  ringSpec(T, 'daiquiri', 0, 'Olive');
+  const h2 = T.S.history[1];
+  T.ctx.location.hash = '#history/' + h2.id;
+  T.click('flag', h2.id + '|0'); T.el('fl-note').value = ''; T.click('fsave');
+  ok(h2.flags[0].part === 'drink' && /Daiquiri, whole drink\.$/.test(T.flagLines().split('\n')[1]), 'flag with no row is the whole drink');
+  T.click('flag', h2.id + '|0'); T.click('fremove');
+  ok(h2.flags.length === 0, 'a flag can be removed');
+}
+{
+  section('Backup and restore');
+  const T = boot();
+  ringSpec(T, 'margarita', 2, 'Olive');
+  T.click('flag', T.S.history[0].id + '|0'); T.el('fl-note').value = 'x'; T.click('fsave');
+  T.ctx.location.hash = '#edit';
+  T.click('export');
+  const backup = JSON.parse(T.ctx.clipboard);
+  ok(backup.history.length === 1 && backup.reviews.length === 1 && backup.history[0].flags.length === 1, 'backup includes history, reviews and flags');
+  // Restore on a fresh phone
+  const R = boot();
+  R.ctx.location.hash = '#edit';
+  R.el('io').value = JSON.stringify(backup); R.click('import');
+  ok(R.S.history.length === 1 && R.S.reviews.length === 1 && R.S.history[0].flags.length === 1 && R.savedLog().history.length === 1, 'restore brings back history and flags');
+  ok(/Restored/.test(R.el('iomsg').textContent), 'restore message');
+  // An old backup without history still restores and keeps the phone's history.
+  const { history, reviews, ...old } = backup;
+  old.prog = { martini: { box: 3, seen: 4, right: 3 } };
+  R.el('io').value = JSON.stringify(old); R.click('import');
+  ok(R.S.prog.martini.box === 3 && R.S.history.length === 1, 'old backup restores progress and keeps history');
+  // Old-old: a bare drink array
+  R.el('io').value = JSON.stringify(backup.drinks); R.click('import');
+  ok(R.S.drinks.length === backup.drinks.length && R.S.history.length === 1, 'drink-array backup still restores');
+  // Reset clears history
+  R.click('reset'); R.click('reset');
+  ok(R.S.history.length === 0 && R.savedLog().history.length === 0, 'reset everything clears history');
+}
+{
+  section('Old saved data with a log key');
+  const T = boot({ drinks: [], prog: {} }, { log: { history: 'junk' } });
+  ok(Array.isArray(T.S.history) && T.S.history.length === 0, 'a bad log key starts empty instead of crashing');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
