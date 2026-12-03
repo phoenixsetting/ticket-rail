@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ticket Rail</title>
+<title>Well or Call</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#efe8dc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1b1310" media="(prefers-color-scheme: dark)">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Ticket Rail">
+<meta name="apple-mobile-web-app-title" content="Well or Call">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -202,7 +202,7 @@ background:var(--cu);color:var(--cu-ink);border-color:var(--cu);border-radius:12
 </head>
 <body>
 <header>
-  <div class="top"><h1>Ticket Rail</h1><span class="tally" id="tally"></span></div>
+  <div class="top"><h1>Well or Call</h1><span class="tally" id="tally"></span></div>
   <nav><a href="#drill" data-v="drill">Drill</a><a href="#dictionary" data-v="dictionary">Dictionary</a><a href="#edit" data-v="edit">Packs</a><a href="#history" data-v="history">History</a></nav>
 </header>
 <main>
@@ -214,6 +214,7 @@ background:var(--cu);color:var(--cu-ink);border-color:var(--cu);border-radius:12
 <button class="upd" id="upd" hidden>New version ready. Tap to update.</button>
 <script>
 {
+/* Kept on purpose from the old name, Ticket Rail. Renaming this key would disconnect her saved progress, history and flags. */
 const KEY='ticketrail.v1';
 const AMTS=['0.25 oz','0.5 oz','0.75 oz','1 oz','1.25 oz','1.5 oz','1.75 oz','2 oz','2.5 oz','3 oz','4 oz','1 dash','2 dash','3 dash','1 cube','1 tsp','2 tsp','6 leaves','8 leaves','pinch','splash','float','top'];
 const METHODS=['Shaken','Stirred','Built','Blended'];
@@ -976,7 +977,7 @@ document.addEventListener('click',ev=>{
     if(!d.tickets.length)d.tickets=[{mods:[]}];
     if(editing.i<0){S.drinks.push(d);if(d.pack==='custom')S.introduced[d.id]=0}else S.drinks[editing.i]=d;
     if(cur&&cur.items.some(it=>it.d.id===d.id))cur=null;editing=null;save();edit()}
-  else if(a==='export'){io=JSON.stringify({app:'ticket-rail',v:1,...S});edit();const m=document.getElementById('iomsg');
+  else if(a==='export'){/* app:'ticket-rail' stays from the old name so backups match across versions. */io=JSON.stringify({app:'ticket-rail',v:1,...S});edit();const m=document.getElementById('iomsg');
     const fail=()=>m.textContent='Copy blocked here. Select the text in the box and copy it.';
     try{navigator.clipboard.writeText(io).then(()=>m.textContent='Copied. Paste it into Notes or a message to yourself.',fail)}catch(e){fail()}}
   else if(a==='import'){const m=document.getElementById('iomsg');try{const raw=JSON.parse(document.getElementById('io').value),full=raw&&!Array.isArray(raw)&&Array.isArray(raw.drinks),d=full?raw.drinks:raw;
@@ -989,7 +990,7 @@ document.addEventListener('click',ev=>{
       S.introduced=raw.introduced&&typeof raw.introduced==='object'&&!Array.isArray(raw.introduced)?raw.introduced:knownIntro()}
     else for(const x of S.drinks)if(x.pack==='custom'&&S.introduced[x.id]==null)S.introduced[x.id]=0;
     cur=null;io='';save();saveLog();edit();document.getElementById('iomsg').textContent='Restored '+d.length+' drinks'+(full?' and your progress.':'.')}
-    catch(e){m.textContent='That doesn\'t look like a Ticket Rail backup.'}}
+    catch(e){m.textContent='That doesn\'t look like a Well or Call backup.'}}
   else if(a==='reset'){if(delArm==='reset'){S={drinks:clone(DEFAULTS),prog:{},deleted:[],packs:{p1:true,custom:true},level:1,pace:'Standard',history:[],reviews:[]};S.introduced=knownIntro();cur=null;delArm=null;save();saveLog()}else delArm='reset';edit()}
   tally();
 });

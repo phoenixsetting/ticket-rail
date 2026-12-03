@@ -1,6 +1,6 @@
 {
-  "name": "Ticket Rail",
-  "short_name": "Ticket Rail",
+  "name": "Well or Call",
+  "short_name": "Well or Call",
   "description": "Drill bar tickets. Build the drink, check it against the spec.",
   "id": "./",
   "start_url": "./#drill",

@@ -1,4 +1,4 @@
-# Ticket Rail
+# Well or Call
 
 A phone-first drill app for learning to bartend. A ticket prints like a real bar POS, you build the drink by tapping (bottles and pours, method, serve, garnish), and you get your build side by side with the spec.
 

@@ -1,10 +1,10 @@
-// Ticket Rail service worker. Keeps the app working offline.
+// Well or Call service worker. (Cache names keep the old "ticketrail-" prefix on purpose.) Keeps the app working offline.
 // Page: network first, so updates show up; cached copy when offline.
 // Fonts, icons, manifest: cache first.
 // Bump VERSION on every deploy. A changed sw.js is how the installed app learns there is an update:
 // the new worker installs, waits, and the page shows "New version ready. Tap to update."
 // Old caches are deleted when the new worker activates. Saved progress (localStorage) is never touched.
-const VERSION = '2026-12-02.3';
+const VERSION = '2026-12-02.4';
 const CACHE = 'ticketrail-' + VERSION;
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=IBM+Plex+Mono:wght@500;600&display=swap';
 const ASSETS = ['./', './index.html', './manifest.webmanifest',

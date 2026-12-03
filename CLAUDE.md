@@ -1,4 +1,6 @@
-# Ticket Rail
+# Well or Call
+
+Formerly "Ticket Rail". Display name only: the repo, Pages URL, `localStorage` keys (`ticketrail.v1`), backup `app:'ticket-rail'` field, cache prefix, and file names keep the old name on purpose.
 
 A phone-first drill app for learning to bartend. Tickets print like a real bar POS, she builds each drink by tapping (ingredients + amounts, method, serve, garnish), and gets a side-by-side of her build vs. the spec. Built for one learner (my partner) who has hospitality and service experience and wants to walk into a bar job interview without getting an eye roll.
 
@@ -63,6 +65,7 @@ When in doubt, build the smallest version and let her react. Her reaction is the
 - **Specs:** IBA official recipe where one exists, converted to oz. Otherwise the common US spec, labeled as such. Every card says *the house spec wins at a real bar.* Don't present any spec as the only right one.
 - **Copy voice:** calm, direct, plain words, like a trainer standing next to her at the well. **No em dashes anywhere in UI copy.** Use periods, commas, or "...".
 - No emoji icons. Labels in sentence case.
+- The name comes from the bar question "Well or call?", asked when a guest orders without naming a brand.
 
 ## Design rules
 
@@ -80,7 +83,7 @@ When in doubt, build the smallest version and let her react. Her reaction is the
 ## Next up (in order)
 
 1. **Repo + Pages:** `index.html` at the root, Pages serving from `main`.
-2. **Make it an installable PWA:** `manifest.webmanifest` (name "Ticket Rail", standalone, theme color from the walnut/copper palette, no purple), app icons (192, 512, maskable; a simple ticket or glass mark), and a small service worker that caches `index.html` + fonts for offline use. Register it from `index.html`. Test "Add to Home Screen" on iOS Safari and Android Chrome.
+2. **Make it an installable PWA:** `manifest.webmanifest` (name "Well or Call", standalone, theme color from the walnut/copper palette, no purple), app icons (192, 512, maskable; a simple ticket or glass mark), and a small service worker that caches `index.html` + fonts for offline use. Register it from `index.html`. Test "Add to Home Screen" on iOS Safari and Android Chrome.
 3. **History before spacing and stars.** Ticket history, the review log and flags are in. FSRS spacing (replacing Leitner box picks in `pickDrinks()`) and progress stars come next and read `S.reviews`, not the tickets.
 4. **Split files only if it helps.** Pulling `DEFAULTS` into `drinks.js` or `drinks.json` is fine if editing gets painful. Keep zero-build.
 5. Later ideas, only after she asks: house-spec mode (her bar's recipes override classics), a "call drinks" quick-ticket pack (`TITO'S SODA LIME`, `JAMESON NEAT WATER BACK`), stats on which component she misses most (`prog.miss` already tracks it).

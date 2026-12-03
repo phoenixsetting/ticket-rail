@@ -1,4 +1,4 @@
-// Ticket Rail test harness. No dependencies: node tests/run.js
+// Well or Call test harness. No dependencies: node tests/run.js
 // Pulls the app <script> out of index.html, runs it against a stub DOM, and checks data + grading.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -490,6 +490,32 @@ const intro = T => Object.keys(T.S.introduced);
   ok(R.S.introduced.daiquiri === 0 && R.S.introduced.margarita === 0 && R.S.introduced.cosmopolitan == null, 'an old backup derives introduced');
   R.click('reset'); R.click('reset');
   ok(Object.keys(R.S.introduced).sort().join() === R.DEFAULTS.filter(d => d.pack === 'p1').map(d => d.id).sort().join(), 'reset starts with the starter five known');
+}
+
+/* ---------------- rename: Well or Call (display only) ---------------- */
+{
+  section('Rename');
+  const strip = t => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  ok(!/Ticket Rail/.test(strip(html)), 'no "Ticket Rail" left in index.html outside comments');
+  ok(/<title>Well or Call<\/title>/.test(html) && /<h1>Well or Call<\/h1>/.test(html) && /apple-mobile-web-app-title" content="Well or Call"/.test(html), 'title, header and iOS home-screen title say Well or Call');
+  const mf = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.webmanifest'), 'utf8'));
+  ok(mf.name === 'Well or Call' && mf.short_name === 'Well or Call', 'manifest name and short_name');
+  ok(/const KEY='ticketrail\.v1'/.test(html), 'storage key keeps the old name');
+  // Existing saved data under the old keys loads with progress, history and flags.
+  const saved = { drinks: [], prog: { martini: { box: 4, seen: 9, right: 8 } }, packs: { p1: true, p2: true, custom: true }, level: 2, pace: 'Rush', introduced: { martini: 0 } };
+  const log = { history: [{ id: 'h1', ts: 1, level: 1, order: [0], items: [{ drinkId: 'martini', drinkName: 'Martini', expected: { ings: [], garnish: ['Olive'], methodAlt: [] }, build: { ings: [] }, result: { ok: false } }], flags: [{ ts: 2, drinkId: 'martini', part: 'garnish', row: 'Garnish', yours: 'None', spec: 'Olive', note: 'n' }] }], reviews: [{ ts: 1, drinkId: 'martini', ok: false, parts: {}, level: 1, elapsedSec: 5 }] };
+  const T = boot(saved, { log });
+  ok(T.S.prog.martini.box === 4 && T.S.level === 2 && T.S.packs.p2 && T.S.history.length === 1 && T.S.history[0].flags.length === 1 && T.S.reviews.length === 1, 'existing data under ticketrail.v1 loads intact');
+  ok(T.saved().prog.martini.box === 4 && T.savedLog().history[0].flags.length === 1, 'and saves back under the same keys');
+  // Backups still say app: 'ticket-rail', and old ones restore.
+  T.ctx.location.hash = '#edit'; T.click('export');
+  ok(JSON.parse(T.ctx.clipboard).app === 'ticket-rail', 'new backups keep app: ticket-rail');
+  const R = boot(); R.ctx.location.hash = '#edit';
+  const oldBk = { app: 'ticket-rail', v: 1, drinks: T.DEFAULTS.slice(0, 5), prog: { margarita: { box: 3, seen: 5, right: 4 } }, packs: { p1: true, custom: true }, deleted: [], level: 1, pace: 'Standard' };
+  R.el('io').value = JSON.stringify(oldBk); R.click('import');
+  ok(R.S.prog.margarita.box === 3 && R.S.drinks.length === 5 && /Restored 5 drinks and your progress/.test(R.el('iomsg').textContent), 'an old ticket-rail backup restores');
+  R.el('io').value = '{"nope":1}'; R.click('import');
+  ok(/Well or Call backup/.test(R.el('iomsg').textContent), 'restore error uses the new name');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
