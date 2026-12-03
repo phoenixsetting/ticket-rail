@@ -11,7 +11,7 @@ On iPhone, open it in Safari, tap Share, then **Add to Home Screen**. It works o
 - Three levels: one drink per ticket, multi-drink tickets where you pick the order, and the same against a timer.
 - 24 classic drinks in packs of about five. Unlock the next pack as you get solid, or lock and unlock anything yourself.
 - Specs follow the IBA recipe where one exists, otherwise the common US spec. The house spec always wins at a real bar.
-- Progress stays on the device. To move it, use **Copy backup** and **Restore from box** in the Packs tab.
+- Progress stays on the device. To move it, use **Copy backup** and **Restore from box** at the bottom of the History tab.
 
 ## Run it locally
 

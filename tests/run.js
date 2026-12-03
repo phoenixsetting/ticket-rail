@@ -337,7 +337,7 @@ function ringSpec(T, id, ti, garnish) {
   const line = T.flagLines();
   ok(/^\[\d{4}-\d\d-\d\d\] Margarita, garnish: built Olive, spec Salt rim or Lime wheel or Lime wedge\. Note: 'House uses olives\.'$/.test(line), 'copy flags line: ' + line);
   ok(!/—/.test(line), 'no em dash in copied flags');
-  T.location = '#edit'; T.ctx.location.hash = '#edit';
+  T.ctx.location.hash = '#history';
   T.click('flagcopy');
   ok(T.ctx.clipboard === line, 'Copy flags puts the list on the clipboard');
   // Flag from history detail, whole drink
@@ -354,13 +354,13 @@ function ringSpec(T, id, ti, garnish) {
   const T = boot();
   ringSpec(T, 'margarita', 2, 'Olive');
   T.click('flag', T.S.history[0].id + '|0'); T.el('fl-note').value = 'x'; T.click('fsave');
-  T.ctx.location.hash = '#edit';
+  T.ctx.location.hash = '#history';
   T.click('export');
   const backup = JSON.parse(T.ctx.clipboard);
   ok(backup.history.length === 1 && backup.reviews.length === 1 && backup.history[0].flags.length === 1, 'backup includes history, reviews and flags');
   // Restore on a fresh phone
   const R = boot();
-  R.ctx.location.hash = '#edit';
+  R.ctx.location.hash = '#history';
   R.el('io').value = JSON.stringify(backup); R.click('import');
   ok(R.S.history.length === 1 && R.S.reviews.length === 1 && R.S.history[0].flags.length === 1 && R.savedLog().history.length === 1, 'restore brings back history and flags');
   ok(/Restored/.test(R.el('iomsg').textContent), 'restore message');
@@ -479,10 +479,10 @@ const intro = T => Object.keys(T.S.introduced);
   ok(T.newToday() === 0, 'pre-marked drinks do not use up today\'s new ones');
   ok(T.S.prog.daiquiri.box === 3 && T.S.history.length === 1 && T.S.packs.p2, 'progress, history and packs survive');
   // Restore: a backup with introduced keeps it; an old backup without it derives it.
-  T.ctx.location.hash = '#edit';
+  T.ctx.location.hash = '#history';
   T.click('export'); const bk = JSON.parse(T.ctx.clipboard);
   ok(bk.introduced && bk.introduced.daiquiri === 0, 'backup includes introduced');
-  const R = boot(); R.ctx.location.hash = '#edit';
+  const R = boot(); R.ctx.location.hash = '#history';
   R.el('io').value = JSON.stringify(bk); R.click('import');
   ok(JSON.stringify(R.S.introduced) === JSON.stringify(bk.introduced), 'restore brings introduced back');
   const { introduced, ...oldBk } = bk;
@@ -490,6 +490,27 @@ const intro = T => Object.keys(T.S.introduced);
   ok(R.S.introduced.daiquiri === 0 && R.S.introduced.margarita === 0 && R.S.introduced.cosmopolitan == null, 'an old backup derives introduced');
   R.click('reset'); R.click('reset');
   ok(Object.keys(R.S.introduced).sort().join() === R.DEFAULTS.filter(d => d.pack === 'p1').map(d => d.id).sort().join(), 'reset starts with the starter five known');
+}
+
+/* ---------------- your data lives in History ---------------- */
+{
+  section('Your data in History');
+  const T = boot();
+  T.ctx.location.hash = '#edit'; T.edit();
+  const ph = T.el('v-edit').innerHTML;
+  ok(!/data-act="export"/.test(ph) && !/data-act="flagcopy"/.test(ph) && !/data-act="reset"/.test(ph) && !/id="io"/.test(ph), 'Packs has no backup, flags or reset');
+  ok(/data-act="new"/.test(ph), 'the drink editor stays in Packs');
+  T.ctx.location.hash = '#history'; T.hist();
+  const hh = T.el('v-history').innerHTML;
+  ok(/<h2>Your data<\/h2>/.test(hh) && /data-act="export"/.test(hh) && /data-act="import"/.test(hh) && /data-act="flagcopy"/.test(hh) && /data-act="reset"/.test(hh), 'History list ends with backup, flags and reset');
+  ok(hh.indexOf('id="hres"') < hh.indexOf('Your data'), 'your data comes after the ticket list');
+  ringSpec(T, 'daiquiri', 0);
+  T.hist(T.S.history[0].id);
+  ok(!/data-act="export"/.test(T.el('v-history').innerHTML), 'a ticket detail does not show the backup box');
+  T.hist(); T.click('reset');
+  ok(/Tap again to reset/.test(T.el('v-history').innerHTML) && T.S.history.length === 1, 'reset asks for a second tap');
+  T.click('reset');
+  ok(T.S.history.length === 0 && /Ring in a ticket/.test(T.el('v-history').innerHTML), 'second tap resets and History re-renders');
 }
 
 /* ---------------- rename: Well or Call (display only) ---------------- */
@@ -508,9 +529,9 @@ const intro = T => Object.keys(T.S.introduced);
   ok(T.S.prog.martini.box === 4 && T.S.level === 2 && T.S.packs.p2 && T.S.history.length === 1 && T.S.history[0].flags.length === 1 && T.S.reviews.length === 1, 'existing data under ticketrail.v1 loads intact');
   ok(T.saved().prog.martini.box === 4 && T.savedLog().history[0].flags.length === 1, 'and saves back under the same keys');
   // Backups still say app: 'ticket-rail', and old ones restore.
-  T.ctx.location.hash = '#edit'; T.click('export');
+  T.ctx.location.hash = '#history'; T.click('export');
   ok(JSON.parse(T.ctx.clipboard).app === 'ticket-rail', 'new backups keep app: ticket-rail');
-  const R = boot(); R.ctx.location.hash = '#edit';
+  const R = boot(); R.ctx.location.hash = '#history';
   const oldBk = { app: 'ticket-rail', v: 1, drinks: T.DEFAULTS.slice(0, 5), prog: { margarita: { box: 3, seen: 5, right: 4 } }, packs: { p1: true, custom: true }, deleted: [], level: 1, pace: 'Standard' };
   R.el('io').value = JSON.stringify(oldBk); R.click('import');
   ok(R.S.prog.margarita.box === 3 && R.S.drinks.length === 5 && /Restored 5 drinks and your progress/.test(R.el('iomsg').textContent), 'an old ticket-rail backup restores');

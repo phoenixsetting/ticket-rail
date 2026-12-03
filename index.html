@@ -827,7 +827,17 @@ function hist(arg){
   if(arg){const h=hEntry(arg);
     el.innerHTML=`<a class="back" href="#history">Back to history</a>`+(h?ticketHTML(fromEntry(h))+results(fromEntry(h))+flagSheet():'<p class="empty">That ticket isn\'t in your history anymore.</p>');return}
   el.innerHTML=`<h2 style="margin-top:4px">History</h2><p class="muted">Your last ${H_CAP} tickets, newest first. Tap one to see it again.</p>`+
-    `<input type="search" id="hq" placeholder="Search by drink" value="${esc(hq)}" aria-label="Search history"><div class="seg">${seg('hfilt',['All','Missed only','Flagged'],hFilter)}</div><div id="hres">${hList()}</div>`;
+    `<input type="search" id="hq" placeholder="Search by drink" value="${esc(hq)}" aria-label="Search history"><div class="seg">${seg('hfilt',['All','Missed only','Flagged'],hFilter)}</div><div id="hres">${hList()}</div>`+dataHTML();
+}
+/* Your data: backup, flags and reset live at the bottom of History, since they're her record. */
+function dataHTML(){
+  const n=S.history.reduce((a,h)=>a+(h.flags||[]).length,0);
+  return `<h2>Your data</h2><p class="muted">Phone browsers sometimes clear saved data. Copy the backup somewhere safe and paste it back here to restore, on this page or a new one. It has your drinks, packs, progress, ticket history and flags.</p>
+  <textarea id="io" aria-label="Backup">${esc(io)}</textarea><div class="chips" style="margin-top:8px"><button class="chip" data-act="export">Copy backup</button><button class="chip" data-act="import">Restore from box</button></div><p class="hint" id="iomsg"></p>
+  <h3 style="margin-top:16px">Flags</h3><p class="muted">${n?`${n} flagged drink${n>1?'s':''}. Copy them as a plain list to send along.`:'No flags yet. Tap "This should\'ve counted." on any result to add one.'}</p>
+  <div class="chips"><button class="chip" data-act="flagcopy">Copy flags</button></div><p class="hint" id="flmsg"></p>
+  <h3 style="margin-top:16px">Start over</h3><p class="muted">Clears your progress, history, flags and the drinks you added or edited, and goes back to the classic specs. Copy a backup first.</p>
+  <div class="chips"><button class="chip danger" data-act="reset">${delArm==='reset'?'Tap again to reset':'Reset everything'}</button></div>`;
 }
 
 /* ---------- dictionary ---------- */
@@ -885,10 +895,6 @@ function edit(){
   let h=`<h2 style="margin-top:4px">Packs</h2><input type="search" id="pq" placeholder="Search all drinks" value="${esc(pq)}" aria-label="Search all drinks"><div id="pres">${packsBody()}</div>`;
   h+=`<p class="hint" id="pmsg"></p><h2>Drink list</h2><div class="ed-row"><span class="muted">${S.drinks.length} drinks. Edits save on this phone.</span><button class="chip" data-act="new">Add drink</button></div>`;
   h+=S.drinks.map((d,i)=>`<div class="ed-row"><span><b>${esc(d.name)}</b><br><span class="muted">${esc(packName(d.pack||'custom'))} · ${(d.tickets||[]).length} tickets</span></span><span class="chips"><button class="chip" data-act="ed" data-val="${i}">Edit</button><button class="chip${delArm===i?' danger':''}" data-act="del" data-val="${i}">${delArm===i?'Tap again':'Delete'}</button></span></div>`).join('');
-  h+=`<h2>Backup</h2><p class="muted">Phone browsers sometimes clear saved data. Copy the backup somewhere safe (it includes your drinks, packs and progress), and paste it back here to restore, on this page or a new one. It includes your ticket history and flags too.</p>
-  <textarea id="io" aria-label="Backup JSON">${esc(io)}</textarea><div class="chips" style="margin-top:8px"><button class="chip" data-act="export">Copy backup</button><button class="chip" data-act="import">Restore from box</button><button class="chip danger" data-act="reset">${delArm==='reset'?'Tap again to reset':'Reset everything'}</button></div><p class="hint" id="iomsg"></p>
-  <h3 style="margin-top:16px">Flags</h3><p class="muted">${(n=>n?`${n} flagged drink${n>1?'s':''}. Copy them as a plain list to send along.`:'No flags yet. Tap "This should\'ve counted." on any result to add one.')(S.history.reduce((a,h)=>a+(h.flags||[]).length,0))}</p>
-  <div class="chips"><button class="chip" data-act="flagcopy">Copy flags</button></div><p class="hint" id="flmsg"></p>`;
   el.innerHTML=h;
 }
 function editForm(el){
@@ -955,7 +961,7 @@ document.addEventListener('click',ev=>{
   else if(a==='fcancel'){flagFor=null;route()}
   else if(a==='hfilt'){hFilter=v;hist()}
   else if(a==='cprev'||a==='cnext')carGo(a==='cnext'?1:-1);
-  else if(a==='flagcopy'){const t=flagLines();io=t;edit();const m=document.getElementById('flmsg');
+  else if(a==='flagcopy'){const t=flagLines();io=t;hist();const m=document.getElementById('flmsg');
     if(!t){m.textContent='No flags yet.';return}
     const fail=()=>m.textContent='Copy blocked here. The list is in the backup box above. Select it and copy.';
     try{navigator.clipboard.writeText(t).then(()=>m.textContent='Copied. The list is in the backup box above too.',fail)}catch(e){fail()}}
@@ -977,7 +983,7 @@ document.addEventListener('click',ev=>{
     if(!d.tickets.length)d.tickets=[{mods:[]}];
     if(editing.i<0){S.drinks.push(d);if(d.pack==='custom')S.introduced[d.id]=0}else S.drinks[editing.i]=d;
     if(cur&&cur.items.some(it=>it.d.id===d.id))cur=null;editing=null;save();edit()}
-  else if(a==='export'){/* app:'ticket-rail' stays from the old name so backups match across versions. */io=JSON.stringify({app:'ticket-rail',v:1,...S});edit();const m=document.getElementById('iomsg');
+  else if(a==='export'){/* app:'ticket-rail' stays from the old name so backups match across versions. */io=JSON.stringify({app:'ticket-rail',v:1,...S});hist();const m=document.getElementById('iomsg');
     const fail=()=>m.textContent='Copy blocked here. Select the text in the box and copy it.';
     try{navigator.clipboard.writeText(io).then(()=>m.textContent='Copied. Paste it into Notes or a message to yourself.',fail)}catch(e){fail()}}
   else if(a==='import'){const m=document.getElementById('iomsg');try{const raw=JSON.parse(document.getElementById('io').value),full=raw&&!Array.isArray(raw)&&Array.isArray(raw.drinks),d=full?raw.drinks:raw;
@@ -989,9 +995,9 @@ document.addEventListener('click',ev=>{
       if(Array.isArray(raw.reviews))S.reviews=raw.reviews.filter(r=>r&&r.drinkId);
       S.introduced=raw.introduced&&typeof raw.introduced==='object'&&!Array.isArray(raw.introduced)?raw.introduced:knownIntro()}
     else for(const x of S.drinks)if(x.pack==='custom'&&S.introduced[x.id]==null)S.introduced[x.id]=0;
-    cur=null;io='';save();saveLog();edit();document.getElementById('iomsg').textContent='Restored '+d.length+' drinks'+(full?' and your progress.':'.')}
+    cur=null;io='';save();saveLog();hist();document.getElementById('iomsg').textContent='Restored '+d.length+' drinks'+(full?' and your progress.':'.')}
     catch(e){m.textContent='That doesn\'t look like a Well or Call backup.'}}
-  else if(a==='reset'){if(delArm==='reset'){S={drinks:clone(DEFAULTS),prog:{},deleted:[],packs:{p1:true,custom:true},level:1,pace:'Standard',history:[],reviews:[]};S.introduced=knownIntro();cur=null;delArm=null;save();saveLog()}else delArm='reset';edit()}
+  else if(a==='reset'){if(delArm==='reset'){S={drinks:clone(DEFAULTS),prog:{},deleted:[],packs:{p1:true,custom:true},level:1,pace:'Standard',history:[],reviews:[]};S.introduced=knownIntro();cur=null;delArm=null;save();saveLog()}else delArm='reset';hist()}
   tally();
 });
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&pick){pick=null;drill()}else if(ev.key==='Escape'&&flagFor){flagFor=null;route()}
