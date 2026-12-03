@@ -9,12 +9,13 @@ Status: working v1, prototyped in Claude chat, now moving to a real repo. Next m
 The learner is the product owner. Her feedback has already shaped the app, and it beats my guesses:
 
 - **Tickets must look like a real POS.** Full item name, modifiers on indented lines (`ROCKS`, `SALT`, brand calls). No made-up shorthand like "OF". She called it out immediately.
-- **Families are welcome but never forced.** Explaining one drink through a drink she doesn't know ("a Margarita is a Sidecar with tequila") bounced off her. Families are named after the drink she *does* know and only show *after* she answers. She later came around to the idea via the *Cocktail Codex*.
+- **Families are welcome but never forced.** Explaining one drink through a drink she doesn't know ("a Margarita is a Sidecar with tequila") bounced off her. Families are named after the drink she *does* know and only show *after* she answers. She later came around to the idea via the *Cocktail Codex*. Spec cards in Packs now show a one-line family anchor up front, because there she's reading to study. In the drill, the family note still only shows after she answers.
 - **Side-by-side results.** "Yours" vs "Spec", row by row, green or red. Plus two little glass drawings (hers vs spec).
 - **Color matters.** Bottle types and the Method / Serve / Garnish sections each have their own color. All-same buttons confused her.
 - **Unlock packs of ~5 as she improves**, but she can lock and unlock anything herself.
 - **Levels:** 1 = one drink. 2 = multi-drink tickets, she picks the order. 3 = same with a timer (testing recall speed).
 - **Pour in one motion.** Adding a bottle and then setting its amount separately meant she forgot the amount, and blank amounts reset progress on drinks she knew. Tapping a bottle opens the pour picker (double jigger + other pours). The bottle only goes in the tin with an amount.
+- **Study before drilling, and ease new drinks in.** She unlocked a pack and five unknown drinks hit the drill at once, with no way to read them first. Packs is now a recipe book she can browse (locked packs too), and new drinks trickle into the drill two a day. The app stays a drill: no learning mode, no intros, no practice tickets.
 - **A house-choice garnish isn't an error.** She put a lime wedge on a Margarita and got marked wrong. Garnish now grades in three tiers (see Grading rules). A fair substitute passes with a note naming the classic.
 
 When in doubt, build the smallest version and let her react. Her reaction is the spec.
@@ -25,7 +26,9 @@ When in doubt, build the smallest version and let her react. Her reaction is the
 - **State lives in `localStorage`** under key `ticketrail.v1`: `{drinks, prog, packs, deleted, level, pace}`. There is no backend. Backup/restore is a JSON copy-paste in the Packs tab (includes progress, history, review log and flags).
 - **History lives under its own key**, `ticketrail.v1.log`: `{history, reviews}`. In memory they're `S.history` and `S.reviews`, but `save()` strips them from the main key. If the phone runs out of room, only the log write fails: `saveLog()` drops the oldest quarter of history (flagged tickets last), then of reviews, and retries. Drinks and progress always save. A missing or bad log key means empty history.
 - **Migration on load:** default drinks (matched by `id`) are replaced with the current `DEFAULTS` unless the user edited them (`edited: true`). Missing defaults are added unless in `deleted`. User-made drinks are kept with `pack: 'custom'`. **Any change to the data shape must keep this migration working**, because her real progress is in there.
-- Views are routed on `location.hash`: `#drill`, `#dictionary`, `#edit` (labeled "Packs"), `#history`, and `#history/<id>` for one ticket.
+- Views are routed on `location.hash`: `#drill`, `#dictionary`, `#edit` (labeled "Packs"), `#edit/<packId>` for a pack's carousel, `#history`, and `#history/<id>` for one ticket.
+- **Dictionary is bar terms only** (`TERMS`, with search). Drink specs live in Packs.
+- **Packs is the recipe book.** A search box at the top filters all drinks to spec cards. Each pack card is a link to its carousel (`#edit/p2`: native scroll-snap, Prev/Next, arrow keys, "3 of 5"). Lock/Unlock sits on the card's top line but outside the browse link, so browsing never unlocks. Browsing works for locked packs and changes nothing. The drink editor, backup and flags sit below the packs.
 
 ### Key data
 
@@ -40,6 +43,8 @@ When in doubt, build the smallest version and let her react. Her reaction is the
 - History detail rebuilds a round with `fromEntry()` and renders it with the same `ticketHTML()` / `results()` as the live drill. The table re-grades the stored build against the stored spec, so a later grading-rule change shows in old detail tables. List markers and the review log use the saved `result` and never change.
 - `S.reviews`: the flat review log FSRS will read. One row per drink per ticket, capped at 5000: `{ts, drinkId, ok, parts:{ingredients, amounts, method, serve, garnish}, level, elapsedSec}`.
 - Flags ("This should've counted."): on `entry.flags`, one per drink per ticket, `{ts, drinkId, part, row, yours, spec, note}`. `part` is a result key or `'drink'` if she didn't tap a row. Flags never change a grade, progress, or the review log. They're feedback for me. "Copy flags" in Packs makes a plain-text list: `[2026-12-02] Margarita, garnish: built Lime wedge, spec Lime wheel. Note: '...'`.
+- `anchor` (optional) on a drink: one line explaining it through a drink she likely knows, shown at the top of its spec card. "Margarita family: rum instead of tequila, simple syrup instead of triple sec." The starter five are the anchors and have none. Editable as "Family line" in the editor.
+- **Trickle:** `S.introduced[drinkId]` = timestamp of the first ticket the drink printed on (set in `newRound()`). `pickDrinks()` lets in at most `NEW_PER_DAY` (2) not-yet-introduced drinks per local calendar day, at most one per ticket while known drinks exist. If nothing unlocked is known, the ticket uses today's two and nothing else. Lock/unlock never touches `introduced`, so re-unlocking never re-trickles. Known drinks get `0`, so they don't count against today: on first load (migration) that's the starter pack, her own drinks, and anything with `prog.seen > 0` or a history entry (`knownIntro()`). Not "any prog entry": `pickDrinks()` creates empty prog entries for weighting. Drinks she makes in the editor start known. Undefined = shows a "New" tag on its spec card.
 - `CAT` = ingredient categories + colors. `GL` = glass SVG shapes. `glassSVG()` draws the glass from `glass` text keywords, `color`, serve, garnish.
 
 ### Grading rules
@@ -88,6 +93,7 @@ Run `node tests/run.js` (no dependencies). It pulls the app `<script>` out of `i
 - Pour picker: a bottle can't enter the tin without an amount, cancel adds nothing, tapping a tin row changes the amount, no duplicate bottles.
 - Garnish tiers: wedge on a plain Margarita passes with a note, olive on a Margarita fails, salt on NO SALT fails, olive on a TWIST Martini fails, plus flourish and family cases.
 - Migration from old saved data, and amount misses tracked apart from bottle misses.
+- Recipe book and trickle: Dictionary has no drink cards, a pack link opens its carousel, browsing a locked pack unlocks and introduces nothing, Packs search, anchor lines on every non-starter default, the New tag, 2 new a day and 1 per ticket, the next day's two, re-unlock not re-trickling, the all-new edge case, migration pre-marking known drinks with 0, and `introduced` in backup/restore/reset.
 - History: one entry per rung ticket with a copied spec, the 1000 cap, a full phone pruning the log while progress still saves, editing or deleting a drink leaving old entries alone, review rows matching history, flags saving without changing grades, and old backups (with no history, or a bare drink array) still restoring.
 - A level 2 round built from spec runs end to end, clicked through the real handlers.
 

@@ -10,8 +10,8 @@ const ANCHOR = '\nroute();\n}';
 if (!m[1].endsWith(ANCHOR)) throw new Error('App script no longer ends with route(); }');
 // Expose internals for testing. Getters keep cur and pick live.
 const SRC = m[1].slice(0, -2) + `
-globalThis.__TR={get S(){return S},DEFAULTS,AMTS,GARN,expected,grade,gradeGarn,pours,poolNames,newRound,ring,drill,hist,hList,results,ticketHTML,fromEntry,flagLines,saveLog,
-  get cur(){return cur},set cur(v){cur=v},get pick(){return pick},get flagFor(){return flagFor},set hFilter(v){hFilter=v}};
+globalThis.__TR={get S(){return S},DEFAULTS,AMTS,GARN,expected,grade,gradeGarn,pours,poolNames,newRound,ring,drill,hist,hList,results,ticketHTML,fromEntry,flagLines,saveLog,dict,edit,specCard,pickDrinks,newToday,packsBody,
+  get pq(){return pq},set pq(v){pq=v},get cur(){return cur},set cur(v){cur=v},get pick(){return pick},get flagFor(){return flagFor},set hFilter(v){hFilter=v}};
 }`;
 
 function boot(saved, opts = {}) {
@@ -380,6 +380,116 @@ function ringSpec(T, id, ti, garnish) {
   section('Old saved data with a log key');
   const T = boot({ drinks: [], prog: {} }, { log: { history: 'junk' } });
   ok(Array.isArray(T.S.history) && T.S.history.length === 0, 'a bad log key starts empty instead of crashing');
+}
+
+/* ---------------- dictionary, recipe book, trickle ---------------- */
+const intro = T => Object.keys(T.S.introduced);
+{
+  section('Dictionary and Packs');
+  const T = boot();
+  T.dict();
+  const dh = T.el('v-dictionary').innerHTML;
+  ok(!/class="card"/.test(dh) && !/Margarita/.test(dh) && /<dl>/.test(dh) && /Jigger/.test(dh), 'Dictionary is terms only');
+  T.ctx.location.hash = '#edit'; T.edit();
+  let ph = T.el('v-edit').innerHTML;
+  ok(/href="#edit\/p2"/.test(ph) && /data-act="unlock" data-val="p2"/.test(ph), 'pack card links to its carousel, unlock is a separate button');
+  const link = ph.match(/<a [^>]*href="#edit\/p2">([\s\S]*?)<\/a>/);
+  ok(link && !/data-act/.test(link[1]), 'unlock button is not inside the browse link');
+  const before = JSON.stringify(T.S.packs), ib = JSON.stringify(T.S.introduced);
+  T.ctx.location.hash = '#edit/p2'; T.edit();
+  ph = T.el('v-edit').innerHTML;
+  ok(/id="car"/.test(ph) && (ph.match(/class="slide"/g) || []).length === 5 && /1 of 5/.test(ph), 'tapping a pack opens its carousel with 5 cards');
+  ok(/Daiquiri/.test(ph) && /tag lk">Locked/.test(ph) && /data-act="cprev"/.test(ph) && /data-act="cnext"/.test(ph), 'carousel shows a locked pack with Prev and Next');
+  T.click('cnext'); T.click('cprev');
+  ok(JSON.stringify(T.S.packs) === before && JSON.stringify(T.S.introduced) === ib && !T.S.packs.p2, 'browsing a locked pack unlocks nothing and introduces nothing');
+  T.ctx.location.hash = '#edit/nope'; T.edit();
+  ok(/id="pq"/.test(T.el('v-edit').innerHTML), 'unknown pack falls back to the list');
+  T.pq = 'orgeat';
+  ok(/Mai Tai/.test(T.packsBody()) && (T.packsBody().match(/class="card"/g) || []).length === 1, 'Packs search filters to matching spec cards');
+  T.pq = '';
+  // Anchor line and New tag
+  const D2 = id => T.S.drinks.find(d => d.id === id);
+  const dq = T.specCard(D2('daiquiri'));
+  ok(/class="anchor">Margarita family: rum instead of tequila, simple syrup instead of triple sec\./.test(dq), 'anchor line on a non-anchor drink');
+  ok(/tag new">New/.test(dq), 'New tag on a drink not yet introduced');
+  const mg = T.specCard(D2('margarita'));
+  ok(!/class="anchor"/.test(mg) && !/tag new/.test(mg), 'anchor drinks have no anchor line, and starter drinks are not new');
+  for (const d of T.DEFAULTS) {
+    if (d.pack !== 'p1') ok(d.anchor && /^[^.]+family: |^Martini glass/.test(d.anchor), `${d.name} has an anchor line`);
+    ok(!/—/.test(d.anchor || ''), `${d.name} anchor has no em dash`);
+  }
+}
+{
+  section('Trickle');
+  const T = boot();
+  const p1 = T.DEFAULTS.filter(d => d.pack === 'p1').map(d => d.id);
+  ok(p1.every(id => T.S.introduced[id] === 0) && T.newToday() === 0, 'a new install starts with the starter five known');
+  T.click('unlock', 'p2');
+  const p2 = T.DEFAULTS.filter(d => d.pack === 'p2').map(d => d.id);
+  ok(p2.every(id => T.S.introduced[id] == null), 'unlocking a pack introduces nothing by itself');
+  let maxNew = 0;
+  for (let n = 0; n < 60; n++) {
+    T.S.level = n % 2 ? 2 : 1; T.cur = null;
+    const before = new Set(intro(T));
+    T.newRound();
+    const fresh = T.cur.items.filter(it => !before.has(it.d.id)).length;
+    maxNew = Math.max(maxNew, fresh);
+    ok(T.cur.items.length > 0, 'every ticket has a drink');
+  }
+  const today = p2.filter(id => T.S.introduced[id]);
+  ok(today.length === 2 && T.newToday() === 2, `at most 2 new drinks a day (got ${today.length})`);
+  ok(maxNew <= 1, 'at most one new drink per ticket while known drinks exist');
+  // Next day: two more.
+  for (const id of today) T.S.introduced[id] -= 86400000;
+  for (let n = 0; n < 60; n++) { T.cur = null; T.newRound(); }
+  ok(p2.filter(id => T.S.introduced[id] != null).length === 4 && T.newToday() === 2, 'two more the next day');
+  // Re-lock and re-unlock never re-trickles.
+  const snap = JSON.stringify(T.S.introduced);
+  T.click('lock', 'p2'); T.click('unlock', 'p2');
+  ok(JSON.stringify(T.S.introduced) === snap, 're-unlocking leaves introduced drinks alone');
+  const seen = new Set();
+  for (let n = 0; n < 80; n++) { T.S.level = 1; T.cur = null; T.newRound(); seen.add(T.cur.items[0].d.id); }
+  ok(today.every(id => seen.has(id)), 'introduced drinks come straight back after re-unlock');
+  ok(p2.filter(id => T.S.introduced[id] != null).length === 4, 'and no new ones come in past today\'s two');
+  // Saved, so it survives a reload.
+  ok(JSON.stringify(T.saved().introduced) === JSON.stringify(T.S.introduced), 'introduced is saved');
+}
+{
+  section('Trickle edge: nothing introduced');
+  const T = boot();
+  T.S.introduced = {}; for (const k in T.S.packs) T.S.packs[k] = false; T.S.packs.p2 = true;
+  T.S.level = 2; T.cur = null; T.newRound();
+  ok(T.cur && T.cur.items.length === 2 && T.cur.items.every(it => it.d.pack === 'p2'), 'with nothing known, the ticket uses today\'s two and nothing else');
+  for (let n = 0; n < 30; n++) { T.cur = null; T.newRound(); ok(T.cur && T.cur.items.length >= 1, 'still a ticket'); }
+  ok(Object.keys(T.S.introduced).length === 2, 'no third new drink today');
+  T.S.introduced = {}; for (let i = 0; i < 2; i++) T.S.introduced['x' + i] = Date.now();
+  T.cur = null; T.drill();
+  ok(T.cur === null && /today's new drinks/.test(T.el('v-drill').innerHTML), 'if nothing is left today, a calm empty state, no error');
+}
+{
+  section('Trickle migration');
+  const old = {
+    drinks: [], packs: { p1: true, p2: true, custom: true }, level: 1,
+    prog: { daiquiri: { box: 3, seen: 4, right: 3 }, cosmopolitan: { box: 1, seen: 0, right: 0 } },
+  };
+  const log = { history: [{ id: 'h1', ts: 1, level: 1, order: [0], items: [{ drinkId: 'gimlet', drinkName: 'Gimlet', expected: { ings: [], garnish: ['None'], methodAlt: [] }, build: { ings: [] }, result: { ok: false } }], flags: [] }], reviews: [] };
+  const T = boot(old, { log });
+  ok(T.S.introduced.daiquiri === 0 && T.S.introduced.gimlet === 0, 'drinks she has drilled or has history for are pre-marked introduced');
+  ok(T.S.introduced.cosmopolitan == null && T.S.introduced['lemon-drop'] == null, 'an empty prog entry does not count as known');
+  ok(T.newToday() === 0, 'pre-marked drinks do not use up today\'s new ones');
+  ok(T.S.prog.daiquiri.box === 3 && T.S.history.length === 1 && T.S.packs.p2, 'progress, history and packs survive');
+  // Restore: a backup with introduced keeps it; an old backup without it derives it.
+  T.ctx.location.hash = '#edit';
+  T.click('export'); const bk = JSON.parse(T.ctx.clipboard);
+  ok(bk.introduced && bk.introduced.daiquiri === 0, 'backup includes introduced');
+  const R = boot(); R.ctx.location.hash = '#edit';
+  R.el('io').value = JSON.stringify(bk); R.click('import');
+  ok(JSON.stringify(R.S.introduced) === JSON.stringify(bk.introduced), 'restore brings introduced back');
+  const { introduced, ...oldBk } = bk;
+  R.el('io').value = JSON.stringify(oldBk); R.click('import');
+  ok(R.S.introduced.daiquiri === 0 && R.S.introduced.margarita === 0 && R.S.introduced.cosmopolitan == null, 'an old backup derives introduced');
+  R.click('reset'); R.click('reset');
+  ok(Object.keys(R.S.introduced).sort().join() === R.DEFAULTS.filter(d => d.pack === 'p1').map(d => d.id).sort().join(), 'reset starts with the starter five known');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

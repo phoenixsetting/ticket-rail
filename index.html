@@ -179,6 +179,24 @@ background:var(--cu);color:var(--cu-ink);border-color:var(--cu);border-radius:12
 .frow .mk{margin:0}.f-ok{background:color-mix(in srgb,var(--ok) 12%,transparent)}.f-bad{background:color-mix(in srgb,var(--bad) 12%,transparent)}
 .f-ok .mk{color:var(--ok)}.f-bad .mk{color:var(--bad)}
 .back{display:inline-flex;align-items:center;min-height:44px;color:var(--cu);font-weight:600;text-decoration:none}
+/* recipe book */
+/* The lock button sits on the card's top line but outside the browse link, so a tap meant to read never unlocks. */
+.pack{padding:0;overflow:hidden;position:relative}
+.pack-open .pack-h{min-height:44px;padding-right:96px}
+.lockb{position:absolute;top:14px;right:14px}
+.pack-open{display:block;padding:14px;color:var(--ink);text-decoration:none}
+.pack-open:focus-visible{outline:3px solid var(--cu);outline-offset:-3px}
+.lockb{font-size:14px}.lockb.unl{border:1.5px solid var(--ok);color:var(--ok);font-weight:600}
+.tag.new{background:color-mix(in srgb,var(--cu) 18%,transparent);color:var(--cu)}
+.anchor{margin:6px 0 8px;padding:8px 10px;border-left:4px solid var(--cu);background:color-mix(in srgb,var(--cu) 9%,transparent);border-radius:0 8px 8px 0;font-size:14px;line-height:1.4}
+.car-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.car-h h2{margin:0}
+.car-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}
+.car-nav span{font-weight:600}
+.car{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.car::-webkit-scrollbar{display:none}
+.car:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+.slide{flex:0 0 100%;scroll-snap-align:start}
+.slide .card{margin-top:0}
 .jig-cap{position:absolute;left:calc(100% + 6px);font-size:12px;color:var(--muted);white-space:nowrap;line-height:1.2}
 </style>
 </head>
@@ -263,98 +281,98 @@ const DEFAULTS=[
   iba:'IBA: 50 ml white rum, 30 ml coconut cream, 50 ml fresh pineapple. Blend with ice, large glass, straws. Pineapple slice and a cherry.',
   note:'Most US bars use sweetened cream of coconut (Coco López) and more pineapple.'},
  /* pack 2: sours */
- {id:'daiquiri',pack:'p2',name:'Daiquiri',family:'Margarita',color:'#eceed0',glass:'Coupe',method:'Shaken',serve:'Up',garnish:['Lime wheel','None'],
+ {id:'daiquiri',pack:'p2',name:'Daiquiri',family:'Margarita',anchor:'Margarita family: rum instead of tequila, simple syrup instead of triple sec.',color:'#eceed0',glass:'Coupe',method:'Shaken',serve:'Up',garnish:['Lime wheel','None'],
   ingredients:[I('White rum','2 oz',['1.5 oz']),I('Lime juice','0.75 oz',['0.5 oz','1 oz']),I('Simple syrup','0.5 oz',['0.75 oz'])],
   tickets:[{mods:[]},{mods:['UP']}],
   iba:'IBA: 60 ml white rum, 20 ml fresh lime, 2 bar spoons superfine sugar. Shake, strain into a chilled cocktail glass.',
   note:'Simple syrup stands in for the sugar at most bars. A frozen or strawberry daiquiri is a different, blended drink.'},
- {id:'whiskey-sour',pack:'p2',name:'Whiskey Sour',family:'Margarita',color:'#d9a556',glass:'Rocks glass (coupe if up)',method:'Shaken',serve:'Rocks',garnish:['Orange slice & cherry','Cherry'],
+ {id:'whiskey-sour',pack:'p2',name:'Whiskey Sour',family:'Margarita',anchor:'Margarita family: bourbon instead of tequila, lemon instead of lime, simple syrup instead of triple sec.',color:'#d9a556',glass:'Rocks glass (coupe if up)',method:'Shaken',serve:'Rocks',garnish:['Orange slice & cherry','Cherry'],
   ingredients:[I('Bourbon','1.5 oz',['2 oz'],{alts:[{name:'Rye',amts:['1.5 oz','2 oz']}]}),I('Lemon juice','1 oz',['0.75 oz']),I('Simple syrup','0.5 oz',['0.75 oz'])],
   tickets:[{mods:['ROCKS'],serve:'Rocks'},{mods:['UP'],serve:'Up'},{mods:[]}],
   iba:'IBA: 45 ml bourbon, 30 ml lemon, 15 ml simple syrup. Shake with ice, strain. Egg white is optional.',
   note:'If a guest wants egg white, dry shake first with no ice, then shake again with ice.'},
- {id:'gimlet',pack:'p2',name:'Gimlet',family:'Margarita',color:'#e9f0cf',glass:'Coupe',method:'Shaken',serve:'Up',garnish:['Lime wheel'],
+ {id:'gimlet',pack:'p2',name:'Gimlet',family:'Margarita',anchor:'Margarita family: gin instead of tequila, simple syrup instead of triple sec.',color:'#e9f0cf',glass:'Coupe',method:'Shaken',serve:'Up',garnish:['Lime wheel'],
   ingredients:[I('Gin','2 oz',['1.5 oz']),I('Lime juice','0.75 oz',['0.5 oz','1 oz']),I('Simple syrup','0.5 oz',['0.75 oz'])],
   tickets:[{mods:[]},{mods:['VODKA'],base:'Vodka'}],
   iba:'',note:"Common US spec. The original used Rose's lime cordial instead of fresh lime and syrup, and some bars still do. A vodka gimlet swaps the gin."},
- {id:'cosmopolitan',pack:'p2',name:'Cosmopolitan',family:'Margarita',color:'#e58a9a',glass:'Martini glass',method:'Shaken',serve:'Up',garnish:['Lemon twist','Orange peel','Lime wheel'],
+ {id:'cosmopolitan',pack:'p2',name:'Cosmopolitan',family:'Margarita',anchor:'Margarita family: vodka instead of tequila, plus cranberry for color.',color:'#e58a9a',glass:'Martini glass',method:'Shaken',serve:'Up',garnish:['Lemon twist','Orange peel','Lime wheel'],
   ingredients:[I('Vodka','1.5 oz',['1.25 oz'],{alts:[{name:'Citrus vodka',amts:['1.5 oz','1.25 oz']}]}),I('Triple sec','0.5 oz',['0.75 oz']),I('Lime juice','0.5 oz',['0.75 oz']),I('Cranberry juice','1 oz',['0.75 oz'])],
   tickets:[{mods:[]},{mods:['ABSOLUT CITRON'],base:'Citrus vodka'}],
   iba:'IBA: 40 ml citron vodka, 15 ml Cointreau, 15 ml fresh lime, 30 ml cranberry. Shake, strain into a large cocktail glass. Lemon twist.',
   note:'Absolut Citron is a call for the citrus vodka the drink was built on. Cointreau is a premium triple sec.'},
- {id:'lemon-drop',pack:'p2',name:'Lemon Drop',family:'Margarita',color:'#f2ec9e',glass:'Martini glass',method:'Shaken',serve:'Up',garnish:['Sugar rim','Lemon twist'],
+ {id:'lemon-drop',pack:'p2',name:'Lemon Drop',family:'Margarita',anchor:'Margarita family: vodka instead of tequila, lemon instead of lime, a little syrup, and a sugar rim instead of salt.',color:'#f2ec9e',glass:'Martini glass',method:'Shaken',serve:'Up',garnish:['Sugar rim','Lemon twist'],
   ingredients:[I('Vodka','1.5 oz',['2 oz'],{alts:[{name:'Citrus vodka',amts:['1.5 oz','2 oz']}]}),I('Triple sec','0.5 oz',['0.75 oz']),I('Lemon juice','0.75 oz',['1 oz']),I('Simple syrup','0.5 oz',['0.25 oz'])],
   tickets:[{mods:['SUGAR RIM'],garnish:['Sugar rim']},{mods:[]}],
   iba:'',note:'Common US spec. The sugar rim is what guests expect.'},
  /* pack 3: highballs */
- {id:'mojito',pack:'p3',name:'Mojito',family:'Highball',color:'#e6f0d4',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Mint sprig','Mint sprig & lime'],
+ {id:'mojito',pack:'p3',name:'Mojito',family:'Highball',anchor:'Moscow Mule family: rum instead of vodka, soda instead of ginger beer, plus mint and syrup.',color:'#e6f0d4',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Mint sprig','Mint sprig & lime'],
   ingredients:[I('White rum','1.5 oz',['2 oz']),I('Lime juice','0.75 oz',['1 oz']),I('Simple syrup','0.75 oz',['0.5 oz'],{alts:[{name:'Sugar',amts:['2 tsp']}]}),I('Mint leaves','6 leaves',['8 leaves']),I('Club soda','top',['splash','2 oz'])],
   tickets:[{mods:[]},{mods:['BACARDI']}],
   iba:'IBA: 45 ml white rum, 20 ml fresh lime, 6 mint sprigs, 2 tsp sugar (or 20 ml syrup), soda. Muddle mint with sugar and lime, add soda and ice, then rum.',
   note:'Press the mint gently. Shredding it makes the drink bitter. Bacardi is a call for the rum.'},
- {id:'tom-collins',pack:'p3',name:'Tom Collins',family:'Highball',color:'#f1efd6',glass:'Collins glass',method:'Built',methodAlt:['Shaken'],serve:'Rocks',garnish:['Lemon wheel & cherry','Lemon wheel'],
+ {id:'tom-collins',pack:'p3',name:'Tom Collins',family:'Highball',anchor:'Moscow Mule family: gin instead of vodka, lemon and syrup instead of lime, soda instead of ginger beer.',color:'#f1efd6',glass:'Collins glass',method:'Built',methodAlt:['Shaken'],serve:'Rocks',garnish:['Lemon wheel & cherry','Lemon wheel'],
   ingredients:[I('Gin','1.5 oz',['2 oz']),I('Lemon juice','1 oz',['0.75 oz']),I('Simple syrup','0.5 oz',['0.75 oz']),I('Club soda','2 oz',['top'])],
   tickets:[{mods:[]}],
   iba:'IBA (as the John Collins): 45 ml gin, 30 ml lemon, 15 ml syrup, 60 ml soda. Build in a highball over ice, stir. Lemon slice and cherry.',
   note:'Plenty of bars shake the gin, lemon and syrup, then top with soda. Both count here.'},
- {id:'paloma',pack:'p3',name:'Paloma',family:'Highball',color:'#f4c7b8',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Lime wheel','Lime wedge','Salt rim'],
+ {id:'paloma',pack:'p3',name:'Paloma',family:'Highball',anchor:'Moscow Mule family: tequila instead of vodka, grapefruit soda instead of ginger beer.',color:'#f4c7b8',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Lime wheel','Lime wedge','Salt rim'],
   ingredients:[I('Tequila','1.5 oz',['2 oz']),I('Lime juice','0.25 oz',['0.5 oz']),I('Grapefruit soda','top',['4 oz','3 oz']),I('Salt','pinch',[],{optional:true})],
   tickets:[{mods:[]},{mods:['SALT RIM'],garnish:['Salt rim']}],
   iba:'IBA: 50 ml tequila, 5 ml fresh lime, a pinch of salt, 100 ml pink grapefruit soda. Build in a highball over ice. Lime slice.',
   note:'Many US bars salt the rim instead of the drink.'},
- {id:'tequila-sunrise',pack:'p3',name:'Tequila Sunrise',family:'Highball',color:'#f2a33a',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Orange slice & cherry','Orange slice'],
+ {id:'tequila-sunrise',pack:'p3',name:'Tequila Sunrise',family:'Highball',anchor:'Moscow Mule family: tequila instead of vodka, orange juice instead of ginger beer, no lime, grenadine poured last.',color:'#f2a33a',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Orange slice & cherry','Orange slice'],
   ingredients:[I('Tequila','1.5 oz',['2 oz']),I('Orange juice','3 oz',['4 oz']),I('Grenadine','0.5 oz',['0.25 oz'])],
   tickets:[{mods:[]}],
   iba:'IBA: 45 ml tequila, 90 ml orange juice, 15 ml grenadine. Tequila and juice over ice, then the grenadine, which sinks.',
   note:"Pour the grenadine last and don't stir it in. The layer is the sunrise."},
- {id:'sex-on-the-beach',pack:'p3',name:'Sex on the Beach',family:'Highball',color:'#f07a55',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Orange slice'],
+ {id:'sex-on-the-beach',pack:'p3',name:'Sex on the Beach',family:'Highball',anchor:'Moscow Mule family: vodka plus peach schnapps, orange and cranberry juice instead of ginger beer, no lime.',color:'#f07a55',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Orange slice'],
   ingredients:[I('Vodka','1.5 oz',['1.25 oz']),I('Peach schnapps','0.75 oz',['0.5 oz']),I('Orange juice','1.5 oz',['1.25 oz','2 oz']),I('Cranberry juice','1.5 oz',['1.25 oz','2 oz'])],
   tickets:[{mods:[]}],
   iba:'IBA (older list): 40 ml vodka, 20 ml peach schnapps, 40 ml orange juice, 40 ml cranberry. Build in a highball over ice. Orange slice.',
   note:'Equal juice, half as much schnapps as vodka.'},
  /* pack 4: stirred & bubbles */
- {id:'manhattan',pack:'p4',name:'Manhattan',family:'Martini',color:'#8e3a24',glass:'Coupe (rocks glass if on the rocks)',method:'Stirred',serve:'Up',garnish:['Cherry'],
+ {id:'manhattan',pack:'p4',name:'Manhattan',family:'Martini',anchor:'Martini family: whiskey instead of gin, sweet vermouth instead of dry, plus bitters.',color:'#8e3a24',glass:'Coupe (rocks glass if on the rocks)',method:'Stirred',serve:'Up',garnish:['Cherry'],
   ingredients:[I('Rye','2 oz',['1.5 oz'],{alts:[{name:'Bourbon',amts:['2 oz','1.5 oz']}]}),I('Sweet vermouth','0.75 oz',['1 oz']),I('Angostura bitters','2 dash',['1 dash'])],
   tickets:[{mods:[]},{mods:['ROCKS'],serve:'Rocks'},{mods:['BULLEIT RYE'],base:'Rye'}],
   iba:'IBA: 50 ml rye, 20 ml sweet vermouth, 1 dash Angostura. Stir with ice, strain into a chilled cocktail glass. Cherry.',
   note:'"Perfect" splits the vermouth half sweet, half dry. Bulleit is a call for the rye.'},
- {id:'negroni',pack:'p4',name:'Negroni',family:'Martini',color:'#c2272e',glass:'Rocks glass (coupe if up)',method:'Stirred',methodAlt:['Built'],serve:'Rocks',garnish:['Orange peel','Orange slice'],
+ {id:'negroni',pack:'p4',name:'Negroni',family:'Martini',anchor:'Martini family: gin with sweet vermouth and Campari, equal parts, usually on the rocks.',color:'#c2272e',glass:'Rocks glass (coupe if up)',method:'Stirred',methodAlt:['Built'],serve:'Rocks',garnish:['Orange peel','Orange slice'],
   ingredients:[I('Gin','1 oz',['1.5 oz']),I('Campari','1 oz',['1.5 oz']),I('Sweet vermouth','1 oz',['1.5 oz'])],
   tickets:[{mods:[]},{mods:['UP'],serve:'Up'}],
   iba:'IBA: 30 ml gin, 30 ml Campari, 30 ml sweet vermouth. Build in a chilled rocks glass over ice, stir gently. Orange slice.',
   note:'Equal parts. Most US bars stir it in a mixing glass and strain over a big cube, so built or stirred both count.'},
- {id:'aperol-spritz',pack:'p4',name:'Aperol Spritz',family:'Bubbles',color:'#f26b1d',glass:'Wine glass',method:'Built',serve:'Rocks',garnish:['Orange slice'],
+ {id:'aperol-spritz',pack:'p4',name:'Aperol Spritz',family:'Bubbles',anchor:'Moscow Mule family: built over ice, Aperol instead of vodka, Prosecco and soda instead of ginger beer.',color:'#f26b1d',glass:'Wine glass',method:'Built',serve:'Rocks',garnish:['Orange slice'],
   ingredients:[I('Prosecco','3 oz',['top']),I('Aperol','2 oz',['1.5 oz']),I('Club soda','splash',['1 oz'])],
   tickets:[{mods:[]}],
   iba:'IBA (Spritz): 90 ml Prosecco, 60 ml Aperol, a splash of soda. Build in a wine glass over ice, stir gently.',
   note:'The 3-2-1 rule: 3 parts Prosecco, 2 Aperol, 1 soda.'},
- {id:'french-75',pack:'p4',name:'French 75',family:'Bubbles',color:'#f3eab8',glass:'Flute',method:'Shaken',serve:'Up',garnish:['Lemon twist'],
+ {id:'french-75',pack:'p4',name:'French 75',family:'Bubbles',anchor:'Margarita family: gin, lemon and syrup shaken like a sour, then topped with Champagne.',color:'#f3eab8',glass:'Flute',method:'Shaken',serve:'Up',garnish:['Lemon twist'],
   ingredients:[I('Gin','1 oz',['1.5 oz']),I('Lemon juice','0.5 oz',['0.75 oz']),I('Simple syrup','0.5 oz',['0.25 oz']),I('Champagne','top',['2 oz','3 oz'],{alts:[{name:'Prosecco',amts:['top','2 oz','3 oz']}]})],
   tickets:[{mods:[]}],
   iba:'IBA: 30 ml gin, 15 ml lemon, 15 ml syrup, 60 ml Champagne. Shake the first three, strain into a flute, top with Champagne.',
   note:'Never shake the bubbles. Shake first, top after. Prosecco is common at busy bars.'},
  /* pack 5: brunch & party */
- {id:'long-island',pack:'p5',name:'Long Island Iced Tea',family:'Highball',color:'#9a5a2a',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Lemon wedge','Lemon wheel'],
+ {id:'long-island',pack:'p5',name:'Long Island Iced Tea',family:'Highball',anchor:'Moscow Mule family: five spirits instead of one, lemon and syrup instead of lime, cola instead of ginger beer.',color:'#9a5a2a',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Lemon wedge','Lemon wheel'],
   ingredients:[I('Vodka','0.5 oz',['0.75 oz']),I('Gin','0.5 oz',['0.75 oz']),I('Tequila','0.5 oz',['0.75 oz']),I('White rum','0.5 oz',['0.75 oz']),I('Triple sec','0.5 oz',['0.75 oz']),I('Lemon juice','0.75 oz',['1 oz']),I('Simple syrup','1 oz',['0.75 oz']),I('Cola','top',['splash'])],
   tickets:[{mods:[]}],
   iba:'IBA: 15 ml each of vodka, tequila, white rum, gin and Cointreau, 25 ml lemon, 30 ml syrup, top with cola. Build in a highball over ice.',
   note:'Five spirits, half an ounce each. Many bars use sour mix for the lemon and syrup. Just enough cola to tint it.'},
- {id:'bloody-mary',pack:'p5',name:'Bloody Mary',family:'Savory',color:'#c2321f',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Celery & lemon wedge'],
+ {id:'bloody-mary',pack:'p5',name:'Bloody Mary',family:'Savory',anchor:'Moscow Mule family: vodka over ice, tomato juice instead of ginger beer, lemon instead of lime, plus seasoning.',color:'#c2321f',glass:'Highball',method:'Built',serve:'Rocks',garnish:['Celery & lemon wedge'],
   ingredients:[I('Vodka','1.5 oz',['2 oz']),I('Tomato juice','3 oz',['4 oz']),I('Lemon juice','0.5 oz',['0.25 oz'],{alts:[{name:'Lime juice',amts:['0.5 oz','0.25 oz']}]}),I('Worcestershire','2 dash',['3 dash']),I('Hot sauce','2 dash',['1 dash','3 dash'],{optional:true}),I('Celery salt & pepper','pinch',[],{optional:true})],
   tickets:[{mods:[]},{mods:['EXTRA SPICY']}],
   iba:'IBA: 45 ml vodka, 90 ml tomato juice, 15 ml lemon, 2 to 3 dashes Worcestershire, Tabasco, celery salt, black pepper. Stir gently into a highball.',
   note:'Lots of bars use a house mix. "Extra spicy" just means more hot sauce.'},
- {id:'espresso-martini',pack:'p5',name:'Espresso Martini',family:'Coffee',color:'#3a2416',glass:'Martini glass',method:'Shaken',serve:'Up',garnish:['Coffee beans'],
+ {id:'espresso-martini',pack:'p5',name:'Espresso Martini',family:'Coffee',anchor:'Martini glass, not Martini family: vodka with coffee liqueur and espresso, shaken hard for foam.',color:'#3a2416',glass:'Martini glass',method:'Shaken',serve:'Up',garnish:['Coffee beans'],
   ingredients:[I('Vodka','1.5 oz',['2 oz']),I('Coffee liqueur','1 oz',['0.75 oz','0.5 oz']),I('Espresso','1 oz',['1.5 oz']),I('Simple syrup','0.25 oz',['0.5 oz'],{optional:true})],
   tickets:[{mods:[]}],
   iba:'IBA: 50 ml vodka, 30 ml Kahlúa, 10 ml sugar syrup, 1 strong espresso. Shake hard, strain into a chilled cocktail glass.',
   note:'Shake hard for the foam. Three beans on top is the standard look.'},
- {id:'irish-coffee',pack:'p5',name:'Irish Coffee',family:'Coffee',color:'#3b2414',glass:'Irish coffee glass',method:'Built',serve:'Hot',garnish:['None'],
+ {id:'irish-coffee',pack:'p5',name:'Irish Coffee',family:'Coffee',anchor:'Old Fashioned family: whiskey and sugar built in the glass, but with hot coffee instead of bitters and ice, and cream on top.',color:'#3b2414',glass:'Irish coffee glass',method:'Built',serve:'Hot',garnish:['None'],
   ingredients:[I('Irish whiskey','1.5 oz',['2 oz']),I('Hot coffee','4 oz',['3 oz']),I('Sugar','1 tsp',['2 tsp'],{alts:[{name:'Simple syrup',amts:['0.5 oz','0.25 oz']},{name:'Sugar cube',amts:['1 cube']}]}),I('Heavy cream','float',['1 oz','1.5 oz'])],
   tickets:[{mods:[]},{mods:['JAMESON']}],
   iba:'IBA: 50 ml Irish whiskey, 120 ml hot coffee, 50 ml chilled cream, 1 tsp sugar. Coffee into a warmed glass, add whiskey and sugar, stir, then float the cream.',
   note:"Float the cream over the back of a spoon and don't stir it in. The cream is the garnish. Jameson is a call."},
- {id:'mai-tai',pack:'p5',name:'Mai Tai',family:'Tropical',color:'#c9822e',glass:'Rocks glass',method:'Shaken',serve:'Rocks',garnish:['Mint sprig & lime','Mint sprig'],
+ {id:'mai-tai',pack:'p5',name:'Mai Tai',family:'Tropical',anchor:'Piña Colada family: rum and tropical flavor, but shaken with lime, orgeat and curaçao instead of blended.',color:'#c9822e',glass:'Rocks glass',method:'Shaken',serve:'Rocks',garnish:['Mint sprig & lime','Mint sprig'],
   ingredients:[I('Aged rum','1 oz',['1.5 oz'],{alts:[{name:'White rum',amts:['1 oz','1.5 oz']}]}),I('Dark rum','1 oz',['0.5 oz']),I('Orange curaçao','0.5 oz',[],{alts:[{name:'Triple sec',amts:['0.5 oz']}]}),I('Orgeat','0.5 oz',['0.75 oz']),I('Lime juice','1 oz',['0.75 oz']),I('Simple syrup','0.25 oz',[],{optional:true})],
   tickets:[{mods:[]}],
   iba:'IBA: 30 ml amber Jamaican rum, 30 ml Martinique rhum, 15 ml orange curaçao, 15 ml orgeat, 30 ml lime, 7.5 ml syrup. Shake, pour over crushed ice.',
@@ -407,6 +425,16 @@ for(const o of DEFAULTS)if(!S.drinks.some(d=>d.id===o.id)&&!S.deleted.includes(o
 const LKEY=KEY+'.log',H_CAP=1000,R_CAP=5000;
 let LG=null;try{LG=JSON.parse(localStorage.getItem(LKEY))}catch(e){}
 S.history=LG&&Array.isArray(LG.history)?LG.history:[];S.reviews=LG&&Array.isArray(LG.reviews)?LG.reviews:[];
+/* Trickle: S.introduced[id] = when the drink first printed on a ticket. Drinks she already knows get 0,
+   so they never count against today's new ones. The starter pack and her own drinks start known. */
+function knownIntro(){
+  const o={};
+  for(const d of S.drinks)if(d.pack==='p1'||(d.pack||'custom')==='custom')o[d.id]=0;
+  for(const id in S.prog)if((S.prog[id]||{}).seen>0)o[id]=0;
+  for(const h of S.history)for(const x of h.items||[])o[x.drinkId]=0;
+  return o;
+}
+if(!S.introduced||typeof S.introduced!=='object'||Array.isArray(S.introduced))S.introduced=knownIntro();
 const save=()=>{try{const {history,reviews,...core}=S;localStorage.setItem(KEY,JSON.stringify(core))}catch(e){}};
 /* Drop the oldest quarter. Flagged tickets go last, since they're feedback. */
 function pruneHist(){const h=S.history,n=Math.max(1,Math.ceil(h.length/4)),drop=new Set(h.filter(x=>!(x.flags&&x.flags.length)).slice(0,n));
@@ -547,12 +575,21 @@ const FIRST={0:'Get the blender running first. It works while you build the rest
 /* ---------- drill ---------- */
 const SERVERS=['Dana','Marco','Priya','Jess','Theo','Ana','Luis','Kim'];
 let cur=null,lastIds=[],bannerOff=false,timerH=null,pick=null;
+/* New drinks trickle in: at most NEW_PER_DAY per local day, one per ticket while known drinks exist.
+   Locking and unlocking never resets this. */
+const NEW_PER_DAY=2;
+const isIntro=d=>S.introduced[d.id]!=null;
+const dayOf=t=>new Date(t).toDateString();
+const newToday=()=>{const k=dayOf(Date.now());return Object.values(S.introduced).filter(t=>t&&dayOf(t)===k).length};
 function pickDrinks(n){
-  const pool=live();if(!pool.length)return [];
-  const out=[];
-  while(out.length<Math.min(n,pool.length)){
-    const cand=pool.filter(d=>!out.includes(d)&&!lastIds.includes(d.id));
-    const c=cand.length?cand:pool.filter(d=>!out.includes(d));
+  const all=live();if(!all.length)return [];
+  const known=all.filter(isIntro),fresh=all.filter(d=>!isIntro(d)),budget=Math.max(0,NEW_PER_DAY-newToday());
+  const newCap=Math.min(fresh.length,known.length?Math.min(1,budget):budget);
+  const out=[],size=Math.min(n,known.length+newCap);
+  while(out.length<size){
+    const pool=[...known,...(out.filter(d=>!isIntro(d)).length<newCap?fresh:[])].filter(d=>!out.includes(d));
+    const cand=pool.filter(d=>!lastIds.includes(d.id));
+    const c=cand.length?cand:pool;
     const w=c.map(d=>2**(5-P(d.id).box));let r=Math.random()*w.reduce((a,b)=>a+b,0),d=c[c.length-1];
     for(let i=0;i<c.length;i++){r-=w[i];if(r<=0){d=c[i];break}}out.push(d);
   }
@@ -561,6 +598,7 @@ function pickDrinks(n){
 function newRound(){
   const L=S.level,n=L===1?1:2+(Math.random()<.45?1:0),ds=pickDrinks(n);
   if(!ds.length){cur=null;return}
+  let intro=false;for(const d of ds)if(!isIntro(d)){S.introduced[d.id]=Date.now();intro=true}if(intro)save();
   const items=ds.map(d=>{const ts=d.tickets&&d.tickets.length?d.tickets:[{mods:[]}];return {d,t:ts[Math.floor(Math.random()*ts.length)],b:{ings:[],method:null,serve:null,garnish:null},res:null}});
   cur={items,L,order:items.length===1?[0]:[],stage:items.length===1?'build':'order',pos:0,chk:1000+Math.floor(Math.random()*9000),tbl:1+Math.floor(Math.random()*30),srv:SERVERS[Math.floor(Math.random()*SERVERS.length)],
     fresh:true,start:Date.now(),limit:L===3?PACE[S.pace]*items.length:0,elapsed:0};
@@ -595,7 +633,7 @@ function drill(){
   const rp=readyPack();
   if(rp&&!bannerOff)h+=`<div class="banner" role="status"><p><b>${esc(rp.name)} is ready.</b> You've got most of your current drinks solid.</p><div class="chips"><button class="chip cc on" style="--c:#2c7243" data-act="unlock" data-val="${rp.id}">Unlock it</button><button class="chip" data-act="nobanner">Not yet</button></div></div>`;
   h+=levelHTML();
-  if(!cur){el.innerHTML=h+'<p class="empty">Every pack is locked. Unlock one in Packs.</p>';return}
+  if(!cur){el.innerHTML=h+(live().length?'<p class="empty">That\'s today\'s new drinks. Read the specs in Packs, and more come in tomorrow.</p>':'<p class="empty">Every pack is locked. Unlock one in Packs.</p>');return}
   h+=ticketHTML();
   if(cur.stage==='order'){
     h+=`<p class="step">Tap the drinks in the order you'd make them.</p>`+
@@ -792,22 +830,20 @@ function hist(arg){
 }
 
 /* ---------- dictionary ---------- */
-let dTab='Drinks',q='';
+let q='';
 const packName=id=>(PACKS.find(p=>p.id===id)||PACKS[5]).name;
 function specCard(d){
   const p=S.prog[d.id];
-  return `<article class="card"><div class="cardg"><div><h3>${esc(d.name)} ${unlocked(d)?'':'<span class="tag lk">Locked</span>'}</h3><div class="facts"><span><b>${esc(d.method)}</b>${d.methodAlt&&d.methodAlt.length?' or '+esc(d.methodAlt.join(', ').toLowerCase()):''}</span><span>Served <b>${esc(d.serve.toLowerCase())}</b></span><span>${esc(d.glass)}</span></div>
+  return `<article class="card"><div class="cardg"><div><h3>${esc(d.name)} ${isIntro(d)?'':'<span class="tag new">New</span> '}${unlocked(d)?'':'<span class="tag lk">Locked</span>'}</h3>${d.anchor?`<p class="anchor">${esc(d.anchor)}</p>`:''}<div class="facts"><span><b>${esc(d.method)}</b>${d.methodAlt&&d.methodAlt.length?' or '+esc(d.methodAlt.join(', ').toLowerCase()):''}</span><span>Served <b>${esc(d.serve.toLowerCase())}</b></span><span>${esc(d.glass)}</span></div>
   <table>${d.ingredients.map(i=>`<tr><td>${esc(i.name)}${(i.alts||[]).length?` <span class="muted">or ${esc(i.alts.map(a=>a.name).join(', '))}</span>`:''}${i.optional?' <span class="muted">(optional)</span>':''}</td><td class="a">${fmt(i.amt)}</td></tr>`).join('')}</table>
   <div class="facts"><span>Garnish <b>${esc(d.garnish.join(' or '))}</b></span><span>${esc(packName(d.pack||'custom'))}</span>${p&&p.seen?`<span>Drilled ${p.seen}×, right ${p.right}×</span>`:''}</div></div>${glassSVG(d,d.serve,d.garnish[0],d.name+' drawing')}</div>
   ${d.note?`<p class="iba">${esc(d.note)}</p>`:''}${d.iba?`<p class="iba">${esc(d.iba)}</p>`:''}<p class="iba">Classic spec. The house spec wins at a real bar.</p></article>`;
 }
 function dict(){
   const el=document.getElementById('v-dictionary');
-  el.innerHTML=`<input type="search" id="q" placeholder="Search drinks or terms" value="${esc(q)}" aria-label="Search"><div class="seg">${seg('dtab',['Drinks','Terms'],dTab)}</div><div id="dres">${dictResults(q.toLowerCase())}</div>`;
+  el.innerHTML=`<h2 style="margin-top:4px">Bar terms</h2><p class="muted">The words you'll hear behind the bar. Drink specs live in Packs.</p><input type="search" id="q" placeholder="Search terms" value="${esc(q)}" aria-label="Search terms"><div id="dres">${dictResults(q.toLowerCase())}</div>`;
 }
 function dictResults(s){
-  if(dTab==='Drinks'){const ds=S.drinks.filter(d=>!s||(d.name+' '+d.family+' '+d.ingredients.map(i=>i.name).join(' ')).toLowerCase().includes(s)).sort((a,b)=>(unlocked(b)-unlocked(a))||a.name.localeCompare(b.name));
-    return ds.length?ds.map(specCard).join(''):'<p class="empty">No drinks match.</p>'}
   const ts=TERMS.filter(t=>!s||(t[0]+' '+t[1]).toLowerCase().includes(s));
   return ts.length?`<dl>${ts.map(t=>`<dt>${esc(t[0])}</dt><dd>${esc(t[1])}</dd>`).join('')}</dl>`:'<p class="empty">No terms match.</p>';
 }
@@ -816,13 +852,36 @@ function dictResults(s){
 let editing=null,delArm=null,io='';
 const short=a=>{const m=a.match(/^([\d.]+) oz$/);return m?m[1]:a};
 const parseAmts=s=>s.split(',').map(x=>x.trim()).filter(Boolean).map(x=>/^[\d.]+$/.test(x)?x+' oz':x.toLowerCase()).filter(x=>AMTS.includes(x));
+let pq='';
+const packDrinks=id=>S.drinks.filter(d=>(d.pack||'custom')===id);
+function packsBody(){
+  const s=pq.trim().toLowerCase();
+  if(s){const ds=S.drinks.filter(d=>(d.name+' '+d.family+' '+(d.anchor||'')+' '+d.ingredients.map(i=>i.name).join(' ')).toLowerCase().includes(s)).sort((a,b)=>(unlocked(b)-unlocked(a))||a.name.localeCompare(b.name));
+    return ds.length?ds.map(specCard).join(''):'<p class="empty">No drinks match.</p>'}
+  const u=S.drinks.filter(d=>unlocked(d)&&d.pack!=='custom'),rp=readyPack();
+  let h=`<p class="muted">Tap a pack to read its specs, even if it's locked. Unlocking adds it to the drill, and new drinks come in two a day. The next pack lights up when 80% of your unlocked drinks are solid. You're at ${u.filter(solid).length} of ${u.length}.</p>`;
+  for(const p of PACKS){const ds=packDrinks(p.id);if(!ds.length)continue;const on=!!S.packs[p.id],nw=ds.filter(d=>!isIntro(d)).length;
+    h+=`<div class="pack${on?'':' off'}"><a class="pack-open" href="#edit/${p.id}"><span class="pack-h"><span><b>${esc(p.name)}</b> ${on?`<span class="tag">${ds.filter(solid).length} of ${ds.length} solid</span>${nw?` <span class="tag new">${nw} new</span>`:''}`:rp&&rp.id===p.id?'<span class="tag">Ready</span>':'<span class="tag lk">Locked</span>'}</span></span>`+
+      `<span class="muted" style="display:block;margin-top:6px">${ds.map(d=>esc(d.name)).join(', ')}</span></a>`+
+      `<button class="chip lockb${on?'':' unl'}" data-act="${on?'lock':'unlock'}" data-val="${p.id}" aria-label="${on?'Lock':'Unlock'} ${esc(p.name)}">${on?'Lock':'Unlock'}</button></div>`}
+  return h;
+}
+function carousel(el,p){
+  const ds=packDrinks(p.id),on=!!S.packs[p.id];
+  el.innerHTML=`<a class="back" href="#edit">Back to packs</a><div class="car-h"><h2>${esc(p.name)}</h2>${on?'':'<span class="tag lk">Locked</span>'}</div>`+
+    `<p class="muted" style="margin:4px 0 0">${on?'These are in the drill.':'Read these any time. Unlocking the pack adds them to the drill.'}</p>`+
+    `<div class="car-nav"><button class="chip" data-act="cprev" aria-label="Previous drink">Prev</button><span id="car-n" aria-live="polite">1 of ${ds.length}</span><button class="chip" data-act="cnext" aria-label="Next drink">Next</button></div>`+
+    `<div class="car" id="car" tabindex="0" role="region" aria-roledescription="carousel" aria-label="${esc(p.name)} specs">${ds.map((d,i)=>`<div class="slide" role="group" aria-roledescription="slide" aria-label="${i+1} of ${ds.length}">${specCard(d)}</div>`).join('')}</div>`;
+}
+const carIdx=c=>Math.round(c.scrollLeft/Math.max(1,c.clientWidth));
+function carGo(dir){const c=document.getElementById('car');if(!c||!c.scrollTo)return;const n=c.children.length,i=Math.max(0,Math.min(n-1,carIdx(c)+dir));
+  const still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;c.scrollTo({left:i*c.clientWidth,behavior:still?'auto':'smooth'})}
 function edit(){
   const el=document.getElementById('v-edit');
   if(editing)return editForm(el);
-  const u=S.drinks.filter(d=>unlocked(d)&&d.pack!=='custom'),rp=readyPack();
-  let h=`<h2 style="margin-top:4px">Packs</h2><p class="muted">The drill only uses unlocked packs. The next pack lights up when 80% of your unlocked drinks are solid (right 2 times running). You're at ${u.filter(solid).length} of ${u.length}. Lock or unlock anything, any time.</p>`;
-  for(const p of PACKS){const ds=S.drinks.filter(d=>(d.pack||'custom')===p.id);if(!ds.length)continue;const on=!!S.packs[p.id];
-    h+=`<div class="pack${on?'':' off'}"><div class="pack-h"><span><b>${esc(p.name)}</b> ${on?`<span class="tag">${ds.filter(solid).length} of ${ds.length} solid</span>`:rp&&rp.id===p.id?'<span class="tag">Ready</span>':'<span class="tag lk">Locked</span>'}</span><button class="chip${on?'':' cc on'}" ${on?'':`style="--c:#2c7243"`} data-act="${on?'lock':'unlock'}" data-val="${p.id}">${on?'Lock':'Unlock'}</button></div><p class="muted" style="margin:6px 0 0">${ds.map(d=>esc(d.name)).join(', ')}</p></div>`}
+  const pid=location.hash.slice(1).split('/')[1],p=pid&&PACKS.find(x=>x.id===pid);
+  if(p&&packDrinks(p.id).length)return carousel(el,p);
+  let h=`<h2 style="margin-top:4px">Packs</h2><input type="search" id="pq" placeholder="Search all drinks" value="${esc(pq)}" aria-label="Search all drinks"><div id="pres">${packsBody()}</div>`;
   h+=`<p class="hint" id="pmsg"></p><h2>Drink list</h2><div class="ed-row"><span class="muted">${S.drinks.length} drinks. Edits save on this phone.</span><button class="chip" data-act="new">Add drink</button></div>`;
   h+=S.drinks.map((d,i)=>`<div class="ed-row"><span><b>${esc(d.name)}</b><br><span class="muted">${esc(packName(d.pack||'custom'))} · ${(d.tickets||[]).length} tickets</span></span><span class="chips"><button class="chip" data-act="ed" data-val="${i}">Edit</button><button class="chip${delArm===i?' danger':''}" data-act="del" data-val="${i}">${delArm===i?'Tap again':'Delete'}</button></span></div>`).join('');
   h+=`<h2>Backup</h2><p class="muted">Phone browsers sometimes clear saved data. Copy the backup somewhere safe (it includes your drinks, packs and progress), and paste it back here to restore, on this page or a new one. It includes your ticket history and flags too.</p>
@@ -840,6 +899,7 @@ function editForm(el){
   <div class="f"><label for="e-name">Name</label><input id="e-name" value="${esc(d.name)}"></div>
   <div class="f"><label for="e-pack">Pack</label><select id="e-pack">${PACKS.map(p=>`<option value="${p.id}"${p.id===(d.pack||'custom')?' selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
   <div class="f"><label for="e-fam">Family</label><input id="e-fam" list="fams" value="${esc(d.family)}"><datalist id="fams">${fams.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></div>
+  <div class="f"><label for="e-anchor">Family line (optional)</label><input id="e-anchor" value="${esc(d.anchor||'')}"><p class="hint">Shown on the spec card. Explain it through a drink she knows, like: Margarita family: rum instead of tequila.</p></div>
   <div class="f"><label for="e-glass">Glass</label><input id="e-glass" value="${esc(d.glass)}"><p class="hint">The drawing picks its shape from this: coupe, rocks, martini, highball, hurricane, wine, flute, Irish coffee or mug.</p></div>
   <div class="f"><label for="e-color">Drink color (for the drawing)</label><input type="color" id="e-color" value="${/^#[0-9a-f]{6}$/i.test(d.color||'')?d.color:'#e6d9a8'}" style="width:88px;padding:4px"></div>
   <div class="f"><label for="e-method">Method</label><select id="e-method">${METHODS.map(m=>`<option${m===d.method?' selected':''}>${m}</option>`).join('')}</select></div>
@@ -856,7 +916,7 @@ function readForm(){
   const d=editing.d,v=id=>document.getElementById(id).value.trim();
   const ings=[...document.querySelectorAll('#ings .ingrow')].map(r=>{const k=+r.dataset.ing,old=d.ingredients[k]||{};
     return {...old,name:r.querySelector('[data-f=name]').value.trim(),amt:r.querySelector('[data-f=amt]').value,accept:parseAmts(r.querySelector('[data-f=accept]').value)}}).filter(i=>i.name);
-  return {...d,edited:true,name:v('e-name'),pack:v('e-pack'),family:v('e-fam')||'Other',glass:v('e-glass'),color:v('e-color'),method:v('e-method'),serve:v('e-serve'),
+  return {...d,edited:true,name:v('e-name'),pack:v('e-pack'),family:v('e-fam')||'Other',anchor:v('e-anchor'),glass:v('e-glass'),color:v('e-color'),method:v('e-method'),serve:v('e-serve'),
     garnish:v('e-garn').split('/').map(x=>x.trim()).filter(Boolean),ingredients:ings,note:v('e-note'),
     tickets:v('e-tk').split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(p=>p[0]).map(p=>{
       const t={mods:/^plain$/i.test(p[0])?[]:p[0].split(',').map(x=>x.trim().toUpperCase()).filter(Boolean)};
@@ -893,6 +953,7 @@ document.addEventListener('click',ev=>{
   else if(a==='fremove'){if(!flagFor)return;const h=hEntry(flagFor.hid),id=h.items[flagFor.i].drinkId;h.flags=(h.flags||[]).filter(y=>y.drinkId!==id);saveLog();flagFor=null;route()}
   else if(a==='fcancel'){flagFor=null;route()}
   else if(a==='hfilt'){hFilter=v;hist()}
+  else if(a==='cprev'||a==='cnext')carGo(a==='cnext'?1:-1);
   else if(a==='flagcopy'){const t=flagLines();io=t;edit();const m=document.getElementById('flmsg');
     if(!t){m.textContent='No flags yet.';return}
     const fail=()=>m.textContent='Copy blocked here. The list is in the backup box above. Select it and copy.';
@@ -904,7 +965,6 @@ document.addEventListener('click',ev=>{
   else if(a==='lock'){const left=S.drinks.filter(d=>(d.pack||'custom')!==v&&S.packs[d.pack||'custom']);
     if(!left.length){document.getElementById('pmsg').textContent='Keep at least one pack unlocked so the drill has something to pour.';return}
     S.packs[v]=false;save();if(cur&&cur.items.some(it=>(it.d.pack||'custom')===v))cur=null;edit()}
-  else if(a==='dtab'){dTab=v;dict()}
   else if(a==='new'){editing={i:-1,d:{id:'d'+Date.now(),pack:'custom',name:'',family:'Margarita',glass:'',method:'Shaken',serve:'Up',garnish:[],ingredients:[{name:'',amt:'1.5 oz'}],tickets:[],note:''}};delArm=null;edit()}
   else if(a==='ed'){editing={i:+v,d:clone(S.drinks[+v])};delArm=null;edit()}
   else if(a==='del'){const i=+v;if(delArm===i){const id=S.drinks[i].id;S.drinks.splice(i,1);delete S.prog[id];if(DEFAULTS.some(o=>o.id===id))S.deleted.push(id);if(cur&&cur.items.some(it=>it.d.id===id))cur=null;delArm=null;save()}else delArm=i;edit()}
@@ -914,7 +974,7 @@ document.addEventListener('click',ev=>{
   else if(a==='esave'){const d=readForm(),m=document.getElementById('emsg');
     if(!d.name||!d.ingredients.length||!d.garnish.length){m.textContent='A drink needs a name, at least one ingredient and a garnish.';return}
     if(!d.tickets.length)d.tickets=[{mods:[]}];
-    if(editing.i<0)S.drinks.push(d);else S.drinks[editing.i]=d;
+    if(editing.i<0){S.drinks.push(d);if(d.pack==='custom')S.introduced[d.id]=0}else S.drinks[editing.i]=d;
     if(cur&&cur.items.some(it=>it.d.id===d.id))cur=null;editing=null;save();edit()}
   else if(a==='export'){io=JSON.stringify({app:'ticket-rail',v:1,...S});edit();const m=document.getElementById('iomsg');
     const fail=()=>m.textContent='Copy blocked here. Select the text in the box and copy it.';
@@ -925,15 +985,20 @@ document.addEventListener('click',ev=>{
     if(full){S.prog=raw.prog||{};S.packs=raw.packs||S.packs;S.deleted=raw.deleted||[];S.level=raw.level||1;S.pace=PACE[raw.pace]?raw.pace:'Standard';
       /* older backups have no history: keep what's on this phone */
       if(Array.isArray(raw.history))S.history=raw.history.filter(h=>h&&h.id&&Array.isArray(h.items)&&Array.isArray(h.order));
-      if(Array.isArray(raw.reviews))S.reviews=raw.reviews.filter(r=>r&&r.drinkId)}
+      if(Array.isArray(raw.reviews))S.reviews=raw.reviews.filter(r=>r&&r.drinkId);
+      S.introduced=raw.introduced&&typeof raw.introduced==='object'&&!Array.isArray(raw.introduced)?raw.introduced:knownIntro()}
+    else for(const x of S.drinks)if(x.pack==='custom'&&S.introduced[x.id]==null)S.introduced[x.id]=0;
     cur=null;io='';save();saveLog();edit();document.getElementById('iomsg').textContent='Restored '+d.length+' drinks'+(full?' and your progress.':'.')}
     catch(e){m.textContent='That doesn\'t look like a Ticket Rail backup.'}}
-  else if(a==='reset'){if(delArm==='reset'){S={drinks:clone(DEFAULTS),prog:{},deleted:[],packs:{p1:true,custom:true},level:1,pace:'Standard',history:[],reviews:[]};cur=null;delArm=null;save();saveLog()}else delArm='reset';edit()}
+  else if(a==='reset'){if(delArm==='reset'){S={drinks:clone(DEFAULTS),prog:{},deleted:[],packs:{p1:true,custom:true},level:1,pace:'Standard',history:[],reviews:[]};S.introduced=knownIntro();cur=null;delArm=null;save();saveLog()}else delArm='reset';edit()}
   tally();
 });
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&pick){pick=null;drill()}else if(ev.key==='Escape'&&flagFor){flagFor=null;route()}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&pick){pick=null;drill()}else if(ev.key==='Escape'&&flagFor){flagFor=null;route()}
+  else if((ev.key==='ArrowLeft'||ev.key==='ArrowRight')&&document.getElementById('car')&&!document.getElementById('v-edit').hidden&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')){ev.preventDefault&&ev.preventDefault();carGo(ev.key==='ArrowRight'?1:-1)}});
+document.addEventListener('scroll',ev=>{const c=ev.target;if(c&&c.id==='car'){const n=document.getElementById('car-n');if(n)n.textContent=`${carIdx(c)+1} of ${c.children.length}`}},true);
 document.addEventListener('input',ev=>{if(ev.target.id==='q'){q=ev.target.value;document.getElementById('dres').innerHTML=dictResults(q.toLowerCase())}
-  else if(ev.target.id==='hq'){hq=ev.target.value;document.getElementById('hres').innerHTML=hList()}});
+  else if(ev.target.id==='hq'){hq=ev.target.value;document.getElementById('hres').innerHTML=hList()}
+  else if(ev.target.id==='pq'){pq=ev.target.value;document.getElementById('pres').innerHTML=packsBody()}});
 timerH=setInterval(tick,250);
 route();
 }
